@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What the cursor does not see</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What the cursor does not see</h1>
+<p>An incremental load asks: what changed since my watermark? It reads the <strong>cursor field</strong>, <code>updated_at</code>. Two kinds of change get past that question.</p>
+<h2>Late rows</h2>
+<p>On day 2, booking 121 was cancelled at 20:15. That copy of Tuan&rsquo;s app was offline. The API showed the change only on day 3. By then your watermark was already 22:20.</p>
+<p>A <strong>late row</strong> appears after you loaded newer rows, so its <code>updated_at</code> is behind your watermark. Booking 122 is another one, changed at 20:40.</p>
+<p><img alt="A time line of 2020-01-11. The watermark is at 22:20. Bookings 121 at 20:15 and 122 at 20:40 appear on day 3 behind it, inside a band from 19:20 to 22:20 labelled lookback, 3 hours." src="../../images/stage5/late_and_deleted_rows/01_lookback.png" /></p>
+<h2>Look back a little</h2>
+<p>A <strong>lookback</strong> starts the next extract some hours before the watermark. This compares both on day 3. Put it between <code>python - &lt;&lt;'EOF'</code> and <code>EOF</code>, in the course folder:</p>
+<pre><code class="language-python">from source.api import load_day
+
+day3 = load_day(3)
+for since in (&quot;2020-01-11T22:20:00Z&quot;, &quot;2020-01-11T19:20:00Z&quot;):
+    rows = [r for r in day3 if r[&quot;updated_at&quot;] &gt;= since]
+    late = [(r[&quot;id&quot;], r[&quot;status&quot;]) for r in rows if r[&quot;id&quot;] in (121, 122)]
+    print(since, len(rows), &quot;rows&quot;, late)
+</code></pre>
+<pre><code>2020-01-11T22:20:00Z 46 rows []
+2020-01-11T19:20:00Z 56 rows [(121, 'cancelled'), (122, 'cancelled')]
+</code></pre>
+<p>Without a lookback you get 46 rows. Booking 121 stays <code>paid</code> in your warehouse. With 3 hours you get 56 rows, and you learn that it is <code>cancelled</code>.</p>
+<p>The extra rows are ones you already have. The merge makes that harmless.</p>
+<h2>How long</h2>
+<p>Look at how late rows really are in your data. Here, 2 hours would start at 20:20 and catch 122 but miss 121. A longer window costs more rows to fetch and merge. With a safe merge, it never makes the result wrong. A row later than the window is still missed.</p>
+<h2>Deleted rows</h2>
+<p>A <strong>hard delete</strong> removes the row from the source. There is no row left, so there is no <code>updated_at</code>. No lookback finds it.</p>
+<p>The fix is to compare ids. The API can list every id that exists now, at <code>/v2/bookings/ids</code>. An id that you have and the source does not has been deleted.</p>
+<p>A Python list goes into DuckDB as <strong>one</strong> parameter. <code>unnest</code> turns it into rows: <code>SELECT unnest(?::BIGINT[])</code>. This compares the ids of day 2 with those of day 3:</p>
+<pre><code class="language-python">import duckdb
+from source.api import load_day
+
+con = duckdb.connect()
+yours = [r[&quot;id&quot;] for r in load_day(2)]
+theirs = [r[&quot;id&quot;] for r in load_day(3)]
+gone = con.execute(
+    &quot;&quot;&quot;
+    SELECT unnest(?::BIGINT[]) AS id
+    EXCEPT
+    SELECT unnest(?::BIGINT[])
+    ORDER BY id
+    &quot;&quot;&quot;,
+    [yours, theirs],
+).fetchall()
+print(gone)
+</code></pre>
+<pre><code>[(77,), (305,), (460,)]
+</code></pre>
+<h2>Mark, do not delete</h2>
+<p>Do not remove the row from your warehouse. Set a column <code>is_deleted</code> to true. This is a <strong>soft delete</strong>. You keep the history, and a report can leave these rows out with <code>WHERE NOT is_deleted</code>. If the booking comes back, set it to false again.</p>
+<h2>Check the list first</h2>
+<p>An empty id list does not mean the business has no bookings. It means the extract is broken. If you trust it, you mark every booking as deleted. Raise an error and change nothing.</p>
+<h2>A full load now and then</h2>
+<p>Many teams also run a full load once a week. It fetches everything and replaces the table. That repairs late rows the window missed, and drops deleted rows. It costs more, so it is not the daily run. A full load that replaces the table also loses your <code>is_deleted</code> history, unless you keep it elsewhere.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Saving the shifted time as the watermark. Save the largest <code>updated_at</code> you loaded. Use the lookback only when you ask.</li>
+<li>Using a lookback with a plain append. The extra rows would be counted twice.</li>
+<li>Expecting a lookback to find deleted rows.</li>
+<li>Deleting rows from the warehouse instead of marking them.</li>
+<li>Trusting an empty id list.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

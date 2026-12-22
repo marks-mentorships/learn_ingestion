@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Running twice must be safe</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Running twice must be safe</h1>
+<p>Every pipeline runs twice one day. A request times out and the job retries. An reruns yesterday after a bug. Linh asks for last week again, so you load old days once more. That last one is called a <strong>backfill</strong>.</p>
+<p>A load is <strong>idempotent</strong> when the second run changes nothing. Running it twice gives the same tables as running it once.</p>
+<p><img alt="The same batch of one booking, 44, loaded twice. Appending gives 2 rows and counts its 1240000 twice. Merging on id keeps 1 row." src="../../images/stage5/idempotent_loads/01_append_or_merge.png" /></p>
+<h2>Try the examples</h2>
+<p>Each example on this page is a small Python program. It uses its own database in memory, so it touches none of your files. To run one, stay in the course folder with the environment active, type <code>python - &lt;&lt;'EOF'</code>, paste the program, then type <code>EOF</code> on its own line.</p>
+<h2>What appending does</h2>
+<p>This loads the 500 bookings of day 1, then loads them again:</p>
+<pre><code class="language-python">import duckdb
+from source.api import load_day
+from source.warehouse import create_bookings_table, insert_bookings
+
+con = duckdb.connect()
+create_bookings_table(con, &quot;log&quot;)
+for run in (1, 2):
+    insert_bookings(con, &quot;log&quot;, load_day(1))
+    print(&quot;run&quot;, run, con.execute(&quot;SELECT count(*), sum(amount) FROM log&quot;).fetchone())
+</code></pre>
+<pre><code>run 1 (500, 918850000)
+run 2 (1000, 1837700000)
+</code></pre>
+<p>The second run raised no error. The revenue is now twice as large. Nothing tells Linh that the number is wrong.</p>
+<p>A <strong>key</strong> is the column that identifies one row. For a booking it is <code>id</code>. All three ways below need to know which rows are &ldquo;the same&rdquo; rows.</p>
+<h2>Way 1: append to a log, keep the latest version</h2>
+<p>Keep appending to a <strong>raw</strong> table. Treat it as a log of every version you ever fetched. Then build a <strong>staging</strong> table with one row per booking.</p>
+<p><code>row_number()</code> is a <strong>window function</strong>: it computes a value for each row from a group of rows, without merging them. Here it numbers the versions of each booking, newest first. <code>QUALIFY</code> filters on that number.</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.sql(&quot;&quot;&quot;
+CREATE TABLE log AS SELECT * FROM (VALUES
+    (401, 'paid',      TIMESTAMP '2020-01-09 08:30:00'),
+    (502, 'pending',   TIMESTAMP '2020-01-11 00:10:00'),
+    (401, 'cancelled', TIMESTAMP '2020-01-11 01:00:00')
+) AS t(id, status, updated_at)
+&quot;&quot;&quot;)
+con.sql(&quot;&quot;&quot;
+SELECT id, status, updated_at
+FROM log
+QUALIFY row_number() OVER (PARTITION BY id ORDER BY updated_at DESC) = 1
+ORDER BY id
+&quot;&quot;&quot;).show()
+</code></pre>
+<pre><code>┌───────┬───────────┬─────────────────────┐
+│  id   │  status   │     updated_at      │
+│ int32 │  varchar  │      timestamp      │
+├───────┼───────────┼─────────────────────┤
+│   401 │ cancelled │ 2020-01-11 01:00:00 │
+│   502 │ pending   │ 2020-01-11 00:10:00 │
+└───────┴───────────┴─────────────────────┘
+</code></pre>
+<ul>
+<li><code>PARTITION BY id</code> starts the numbering again for each booking.</li>
+<li><code>ORDER BY updated_at DESC</code> gives number 1 to the newest version.</li>
+<li><code>= 1</code> keeps only that one.</li>
+</ul>
+<p>The log still grows when you load twice. The staging table does not change, and that is the table people query.</p>
+<p>Two versions can have the same <code>updated_at</code>. Then the order between them is not defined. Add a second column to <code>ORDER BY</code> to decide, such as the number of the batch.</p>
+<h2>Way 2: merge on the key</h2>
+<p><code>MERGE INTO</code> compares a batch with a table, row by row, on a condition. Known rows are updated. New rows are inserted. This is also called an <strong>upsert</strong>.</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.execute(&quot;CREATE TABLE bookings (id BIGINT, status VARCHAR)&quot;)
+con.execute(&quot;INSERT INTO bookings VALUES (401, 'paid')&quot;)
+con.execute(&quot;CREATE TABLE batch (id BIGINT, status VARCHAR)&quot;)
+con.execute(&quot;INSERT INTO batch VALUES (401, 'cancelled'), (502, 'pending')&quot;)
+
+merge = &quot;&quot;&quot;
+MERGE INTO bookings AS t
+USING batch AS s
+ON t.id = s.id
+WHEN MATCHED THEN UPDATE SET status = s.status
+WHEN NOT MATCHED THEN INSERT (id, status) VALUES (s.id, s.status)
+&quot;&quot;&quot;
+for run in (1, 2):
+    con.execute(merge)
+    print(&quot;run&quot;, run, con.execute(&quot;SELECT * FROM bookings ORDER BY id&quot;).fetchall())
+</code></pre>
+<pre><code>run 1 [(401, 'cancelled'), (502, 'pending')]
+run 2 [(401, 'cancelled'), (502, 'pending')]
+</code></pre>
+<ul>
+<li><code>ON t.id = s.id</code> says when two rows are the same booking. <code>t</code> is the target table, <code>s</code> is the source batch.</li>
+<li><code>WHEN MATCHED</code> handles a booking you already have.</li>
+<li><code>WHEN NOT MATCHED</code> handles a new one.</li>
+</ul>
+<p>Two rules:</p>
+<ul>
+<li><strong>One row per key in the batch.</strong> With two new rows for one id, <code>MERGE</code> inserts both. If the table has a primary key, it fails with a constraint error instead. Use Way 1 on the batch first.</li>
+<li><strong>Old must not beat new.</strong> Someone can replay an old batch. The example above would then write old values over new ones. A condition can follow <code>MATCHED</code>, written <code>WHEN MATCHED AND &lt;condition&gt; THEN</code>. Compare the <code>updated_at</code> of the two rows there.</li>
+</ul>
+<h2>Way 3: delete a day, insert it again</h2>
+<p>Some data has no <code>updated_at</code>. The payment files are one file per day, and a payment never changes. The file is the whole truth about its day. So delete that day, then insert the file.</p>
+<p>A merge on <code>payment_id</code> would also work for new and repeated rows. But if someone sends a corrected file with one payment fewer, a merge keeps the old payment. Delete and insert removes it.</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.execute(&quot;CREATE TABLE visits (day DATE, page VARCHAR)&quot;)
+day = &quot;2020-01-11&quot;
+rows = [(day, &quot;home&quot;), (day, &quot;search&quot;)]
+
+for run in (1, 2):
+    con.execute(&quot;DELETE FROM visits WHERE day = CAST(? AS DATE)&quot;, [day])
+    con.executemany(&quot;INSERT INTO visits VALUES (?, ?)&quot;, rows)
+    print(&quot;run&quot;, run, con.execute(&quot;SELECT count(*) FROM visits&quot;).fetchone()[0])
+</code></pre>
+<pre><code>run 1 2
+run 2 2
+</code></pre>
+<p>Values go into SQL as <strong>parameters</strong>: write <code>?</code> and pass a list. A file path can be a parameter too, as in <code>read_json(?)</code>. Do not paste values into the SQL text yourself.</p>
+<h2>Transactions</h2>
+<p>Way 3 has a gap. If the program stops after the <code>DELETE</code>, the day is gone. A <strong>transaction</strong> closes the gap. It is a group of statements that succeed or fail together.</p>
+<ul>
+<li><code>BEGIN</code> starts it.</li>
+<li><code>COMMIT</code> saves all of it.</li>
+<li><code>ROLLBACK</code> undoes all of it.</li>
+</ul>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.execute(&quot;CREATE TABLE visits (page VARCHAR NOT NULL)&quot;)
+con.execute(&quot;INSERT INTO visits VALUES ('home')&quot;)
+
+con.execute(&quot;BEGIN&quot;)
+try:
+    con.execute(&quot;DELETE FROM visits&quot;)
+    con.execute(&quot;INSERT INTO visits VALUES (NULL)&quot;)  # breaks NOT NULL
+    con.execute(&quot;COMMIT&quot;)
+except duckdb.Error as e:
+    print(e)
+    try:
+        con.execute(&quot;SELECT 1&quot;)
+    except duckdb.Error as again:
+        print(again)
+    con.execute(&quot;ROLLBACK&quot;)
+
+print(con.execute(&quot;SELECT * FROM visits&quot;).fetchall())
+</code></pre>
+<pre><code>Constraint Error: NOT NULL constraint failed: visits.page
+TransactionContext Error: Current transaction is aborted (please ROLLBACK)
+[('home',)]
+</code></pre>
+<p>The <code>DELETE</code> ran, then the <code>INSERT</code> failed. After an error, DuckDB refuses every statement until <code>ROLLBACK</code>. After the rollback, the row is back.</p>
+<p>In a real load, catch the error, roll back, and then <code>raise</code> it again. If you hide it, the job looks successful.</p>
+<h2>Rows and state belong together</h2>
+<p>The <strong>state</strong> is the saved <strong>watermark</strong>: the largest <code>updated_at</code> you have loaded. Think of the two ways to save them apart:</p>
+<ul>
+<li>Rows saved, watermark not: the next run fetches the same rows again. A merge can live with that.</li>
+<li>Watermark saved, rows not: the next run starts after rows you do not have. They are lost, and nothing tells you.</li>
+</ul>
+<p>Put both in one transaction. Then both are saved, or neither is.</p>
+<p><code>source/warehouse.py</code> already has <code>upsert_bookings</code>, <code>read_state</code> and <code>write_state</code>. <code>upsert_bookings</code> is a finished merge, so it answers part of this stage. Try your own first. The file is there so that you can go on if you skip an exercise.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Appending on every run and summing the raw table.</li>
+<li>Merging a batch that has two rows for one id.</li>
+<li>Updating on every match, so a replayed old batch wins.</li>
+<li>Deleting and inserting without a transaction.</li>
+<li>Catching the error, rolling back, and not raising it again.</li>
+<li>Saving the watermark outside the transaction.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

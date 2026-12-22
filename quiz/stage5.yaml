@@ -1,0 +1,113 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An's daily load is idempotent. The job runs, then someone runs it again on the same input. What do the tables hold?"
+    options:
+      a: "Every row two times, one per run"
+      b: "Nothing, since run two empties them"
+      c: "The same as after the first run"
+      d: "Only the rows that the second run added"
+    answer: c
+    explanation: |
+      Idempotent means that the second run changes nothing. It does not skip, empty or double the data.
+    related_item: idempotent_loads
+
+  - id: stage5_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An appends the 500 bookings of day 1, and a retry appends them again. What happens to `sum(amount)`?"
+    options:
+      a: "It doubles, and no error is raised"
+      b: "It stays the same, as DuckDB skips copies"
+      c: "The second insert fails on the `id`"
+      d: "It doubles, and DuckDB prints a warning"
+    answer: a
+    explanation: |
+      The table has no key constraint, so both copies are stored and both are summed. Nothing warns you.
+    related_item: idempotent_loads
+
+  - id: stage5_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An merges a batch into `bookings` with `ON t.status = s.status` instead of `ON t.id = s.id`. What is wrong?"
+    options:
+      a: "`ON` accepts only number columns"
+      b: "A status does not identify one booking"
+      c: "The merge can no longer insert new rows at all"
+      d: "Nothing, a merge works on any column"
+    answer: b
+    explanation: |
+      The merge needs a key, a column that identifies one row. Many bookings share a status, so the wrong rows are matched.
+    related_item: merge_upsert
+
+  - id: stage5_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A raw log holds three versions of booking 401. Which query step gives the latest one?"
+    options:
+      a: "`GROUP BY id` with `max()` on each column"
+      b: "`SELECT DISTINCT id` over the whole log table"
+      c: "`ORDER BY updated_at DESC LIMIT 1` on the log"
+      d: "Number by `updated_at DESC` per id, keep 1"
+    answer: d
+    explanation: |
+      `row_number()` per id with the newest first, filtered with `QUALIFY`, keeps one whole row. `max()` per column can mix versions, and `LIMIT 1` keeps one row for the whole table.
+    related_item: dedupe_latest
+
+  - id: stage5_05
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Tuan sends a corrected payment file for one day, with one wrong payment taken out. Which load removes it from the warehouse?"
+    options:
+      a: "Append the corrected file to the table"
+      b: "Merge the file on `payment_id`"
+      c: "Delete that day, then insert the file"
+      d: "Insert only the ids not seen before"
+    answer: c
+    explanation: |
+      The file is the whole day. A merge or an append never removes a row that is missing from the batch.
+    related_item: replace_day
+
+  - id: stage5_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A load saves the watermark, then crashes before the rows are saved. There is no transaction. What happens on the next run?"
+    options:
+      a: "It starts after rows you never saved"
+      b: "It fetches the same rows one more time"
+      c: "It fails until you reset the state by hand"
+      d: "It runs a full load to repair the gap"
+    answer: a
+    explanation: |
+      The next run trusts the watermark, so those rows are skipped. One transaction saves both or neither.
+    related_item: one_transaction
+
+  - id: stage5_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The watermark is 22:20. A booking changed at 20:15, but the API first showed it after that run. What catches it?"
+    options:
+      a: "Asking for `updated_at` after 22:20"
+      b: "Asking from 3 hours before 22:20"
+      c: "Running the same request twice in a row"
+      d: "Merging on `id` instead of appending"
+    answer: b
+    explanation: |
+      A lookback starts the window before the watermark, so the late row is inside it. The merge makes the repeated rows harmless.
+    related_item: lookback_window
+
+  - id: stage5_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Booking 77 was deleted in the source. Why does an incremental load on `updated_at` not notice?"
+    options:
+      a: "The API hides old rows after one day"
+      b: "A merge deletes it without telling you"
+      c: "The watermark moves backward after a delete"
+      d: "No row is left to carry a new `updated_at`"
+    answer: d
+    explanation: |
+      A hard delete leaves nothing to fetch. Compare the ids you hold with the ids the source has now, then mark the missing ones.
+    related_item: mark_deleted

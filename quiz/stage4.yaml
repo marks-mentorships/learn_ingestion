@@ -1,0 +1,113 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An loads the `listings` table. It has 12 rows, and Tuan sometimes deletes one. What fits best?"
+    options:
+      a: "An incremental load on `listing_id`, run every hour"
+      b: "A full load that replaces the table each time"
+      c: "An incremental load that only appends new rows"
+      d: "Loading it once and never touching it again"
+    answer: b
+    explanation: |
+      The table is tiny, so fetching all of it costs almost nothing. A full load also sees deletes and updates, which an incremental load can miss.
+    related_item: full_or_incremental
+
+  - id: stage4_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A column is used as the cursor field. What must be true about it?"
+    options:
+      a: "Its value grows whenever a row is added or changed"
+      b: "It is unique for every row and it is never changed after the row is created"
+      c: "It is a whole number and not a time stored as text"
+      d: "It is the primary key of the table in the source"
+    answer: a
+    explanation: |
+      The load asks for rows with a larger value than before. A change that does not raise the value is never fetched.
+    related_item: cursors_and_state
+
+  - id: stage4_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Booking 401 was paid on day 1 and cancelled on day 2. An's load uses `created_at` as the cursor field. What does her table show?"
+    options:
+      a: "Cancelled, because the API sends every change"
+      b: "No row, because a cancelled booking is deleted"
+      c: "Paid, because `created_at` did not change"
+      d: "An error, because the two times are different"
+    answer: c
+    explanation: |
+      `created_at` stays the same when a booking changes, so the cancellation is never fetched. `updated_at` moves on every change.
+    related_item: cursors_and_state
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The watermark is `23:59:30`. Why does the load ask for `updated_at >= 23:59:30` and not `>`?"
+    options:
+      a: "`>` is slower for the API to compute than `>=`"
+      b: "`>` would fetch the whole table again each time"
+      c: "`>=` never returns a row that was loaded before"
+      d: "A row saved in that same second would be lost"
+    answer: d
+    explanation: |
+      Booking 501 has the same `updated_at` as the watermark but shows up after the run. With `>` it is never fetched. With `>=` a few rows come twice, which is the price.
+    related_item: cursors_and_state
+
+  - id: stage4_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`incremental_load` runs for the first time on an empty warehouse. What happens?"
+    options:
+      a: "It stops with an error because there is no state"
+      b: "There is no cursor, so it fetches every booking"
+      c: "It fetches only the bookings changed today"
+      d: "It saves today's date as the state and fetches nothing"
+    answer: b
+    explanation: |
+      `read_state` returns `None`, and `fetch_bookings` with `since=None` sets no filter. No special case is needed.
+    related_item: incremental_load
+
+  - id: stage4_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A pipeline saves the new watermark first and loads the rows second. The load fails. What happens on the next run?"
+    options:
+      a: "Those rows are skipped and stay missing"
+      b: "Those rows are fetched and loaded again, with no harm done to the table"
+      c: "The whole table is fetched again from the start"
+      d: "The old watermark comes back on its own"
+    answer: a
+    explanation: |
+      The state says those rows are done. Save the state after the load, so that a failure only means fetching them again.
+    related_item: incremental_load
+
+  - id: stage4_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A full load must keep the old table if it fails halfway. Why?"
+    options:
+      a: "DuckDB cannot delete a table that a program has open"
+      b: "The API refuses a second request for the same rows"
+      c: "Readers would otherwise see an empty or partial table"
+      d: "The next load can only add the rows that are still missing"
+    answer: c
+    explanation: |
+      Fill a new table first and swap it in inside a transaction. If anything fails before that, yesterday's data is still there.
+    related_item: full_refresh
+
+  - id: stage4_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An runs an incremental load every day. Tuan deletes booking 77. What happens in her warehouse?"
+    options:
+      a: "The next load removes booking 77 from the log"
+      b: "The next load fails with a missing id error"
+      c: "The next load marks booking 77 as cancelled"
+      d: "Booking 77 stays, because no change arrives"
+    answer: d
+    explanation: |
+      A deleted row never appears as a change. A full load sees deletes, and stage 5 shows another way: compare the ids.
+    related_item: incremental_load

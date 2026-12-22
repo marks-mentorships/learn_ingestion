@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>All of it, or only the changes</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>All of it, or only the changes</h1>
+<p>Linh asks for yesterday&rsquo;s bookings every morning. An must copy the bookings into the warehouse again each day. She can copy all of them, or only the ones that changed.</p>
+<h2>Full load</h2>
+<p>A <strong>full load</strong> fetches everything and replaces the table.</p>
+<ul>
+<li>It is simple. There is nothing to remember between runs.</li>
+<li>It repairs itself. If yesterday&rsquo;s load was wrong, today&rsquo;s load overwrites it.</li>
+<li>It sees deletes. A booking that is gone from the source is gone from your table.</li>
+</ul>
+<p>On day 3, Tuan&rsquo;s app has deleted booking 77. After a full load each day:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT count(*) AS bookings, count(*) FILTER (WHERE id = 77) AS booking_77 FROM raw_bookings&quot;
+</code></pre>
+<p>After the load on day 3:</p>
+<pre><code class="language-text">┌──────────┬────────────┐
+│ bookings │ booking_77 │
+│  int64   │   int64    │
+├──────────┼────────────┤
+│      567 │          0 │
+└──────────┴────────────┘
+</code></pre>
+<p>On day 1 the same query shows 500 and 1. On day 2 it shows 540 and 1.</p>
+<h2>The price</h2>
+<p>A full load grows with the table. Say the app has 100 million bookings and gets 10,000 new ones a day. A full load moves 10,000 times more rows than changed.</p>
+<h2>Incremental load</h2>
+<p>An <strong>incremental load</strong> fetches only what is new or changed since the last run.</p>
+<p><img alt="Two trucks on day 2. The full load truck carries 540 rows and replaces the table. The incremental truck carries 68 rows and adds to the table." src="../../images/stage4/full_or_incremental/01_two_trucks.png" /></p>
+<p>On day 2 of this course&rsquo;s source, a full load moves 540 rows and takes 6 requests of up to 100 rows. An incremental load moves 68 rows in 1 request. Those 68 rows cover the 65 bookings that are new or changed (40 new, 25 changed). The other 3 you already had. The next lesson explains why they come again.</p>
+<p>It is cheap, but it costs you something else:</p>
+<ul>
+<li>You must remember where you stopped.</li>
+<li>You must handle updates. A changed booking arrives as one more row.</li>
+<li>You miss deletes. A deleted booking never shows up as a change.</li>
+</ul>
+<h2>Which one?</h2>
+<p>A rule of thumb:</p>
+<ul>
+<li><strong>Small table: full load.</strong> The 12 listings are a good example.</li>
+<li><strong>Large table: incremental load.</strong> Bookings keep growing.</li>
+</ul>
+<p>If you are not sure, start with a full load. Change it when it gets too slow or too expensive.</p>
+<h2>Replace a table safely</h2>
+<p>The easy way to replace a table is to delete the old rows and insert the new ones. It is dangerous. If the load fails halfway, your table is empty or half full, and Linh&rsquo;s chart shows it.</p>
+<p>Do this instead:</p>
+<ol>
+<li>Fill a new table, <code>raw_bookings_new</code>.</li>
+<li>When all rows are in, swap the tables.</li>
+</ol>
+<p>A <strong>transaction</strong> is a group of statements that take effect together. <code>BEGIN</code> starts it and <code>COMMIT</code> makes it final. A query sees either the old table or the new one.</p>
+<pre><code class="language-python">conn.execute(&quot;BEGIN&quot;)
+conn.execute(&quot;DROP TABLE IF EXISTS raw_bookings&quot;)
+conn.execute(&quot;ALTER TABLE raw_bookings_new RENAME TO raw_bookings&quot;)
+conn.execute(&quot;COMMIT&quot;)
+</code></pre>
+<ul>
+<li><code>DROP TABLE IF EXISTS</code> removes the old table. On the first run there is none, and that is fine.</li>
+<li><code>ALTER TABLE ... RENAME TO</code> gives the new table the old name.</li>
+</ul>
+<p>If the load fails before the swap, <code>raw_bookings</code> is untouched. Yesterday&rsquo;s data is still there.</p>
+<h2>Leftovers</h2>
+<p>A failed load can leave rows in <code>raw_bookings_new</code>. Here 50 good rows go in, and then row 51 has <code>"n/a"</code> as its amount:</p>
+<pre><code class="language-text">Conversion Error: Could not convert string 'n/a' to INT64
+</code></pre>
+<p>The insert stops, but the 50 good rows stay in <code>raw_bookings_new</code>. If the next run adds 500 rows to that table, you get 550. So drop <code>raw_bookings_new</code> first, every time, and create it again.</p>
+<h2>Your helpers</h2>
+<p><code>source/warehouse.py</code> has two functions you need:</p>
+<ul>
+<li><code>create_bookings_table(conn, "name")</code> creates an empty table for bookings, if it is missing.</li>
+<li><code>insert_bookings(conn, "name", rows)</code> appends the rows.</li>
+</ul>
+<p>The exercises from this stage on use <code>source/client.py</code> to call the API. Its <code>fetch_bookings(base_url)</code> returns every booking as a list. These two files also contain answers to some exercises. That is on purpose, so you can go on if you skipped one.</p>
+<h2>Run it yourself</h2>
+<p>Start the API in a second terminal tab (<strong>Mac:</strong> Cmd + T. <strong>WSL:</strong> Ctrl + Shift + D), in <code>~/learn_ingestion</code> with the environment active:</p>
+<pre><code class="language-bash">python -m source.api --day 1
+</code></pre>
+<p>After you finish the exercise, run it in your first tab:</p>
+<pre><code class="language-bash">python -m exercises.stage4.full_refresh
+</code></pre>
+<pre><code class="language-text">500 rows in raw_bookings
+</code></pre>
+<p>Stop the API with Ctrl + C. Start it with <code>--day 3</code> and run again: the line says <code>567 rows in raw_bookings</code>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Deleting from <code>raw_bookings</code> before the new rows are all there.</li>
+<li>Appending to <code>raw_bookings</code> instead of replacing it. A second run doubles the rows.</li>
+<li>Keeping old rows in <code>raw_bookings_new</code> from a failed run.</li>
+<li>Trusting an empty answer. A source that returns no rows gives you an empty table.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

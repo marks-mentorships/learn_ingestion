@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Remember where you stopped</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Remember where you stopped</h1>
+<p>An incremental load asks: &ldquo;What changed since last time?&rdquo; To ask that, An&rsquo;s pipeline must know when &ldquo;last time&rdquo; was.</p>
+<h2>The cursor field</h2>
+<p>The <strong>cursor field</strong> is a column whose value grows whenever a row is added or changed. Here it is <code>updated_at</code>.</p>
+<p>Booking 401 was paid on day 1 and cancelled on day 2:</p>
+<pre><code class="language-text">day 1:  id 401  paid       created_at 2020-01-09T08:30:00Z  updated_at 2020-01-09T08:30:00Z
+day 2:  id 401  cancelled  created_at 2020-01-09T08:30:00Z  updated_at 2020-01-11T01:00:00Z
+</code></pre>
+<p>(Two rows of the data, side by side.)</p>
+<ul>
+<li><code>updated_at</code> moved. A load that follows it sees the cancellation.</li>
+<li><code>created_at</code> did not move. A load that follows it keeps booking 401 as paid forever.</li>
+<li><code>id</code> did not move either, for the same reason.</li>
+</ul>
+<h2>The watermark and the state</h2>
+<p>The <strong>watermark</strong> is the largest cursor value you have loaded. The <strong>state</strong> is the watermark saved somewhere, so the next run can read it.</p>
+<p>Take the largest <code>updated_at</code> from the rows you received. Do not use the clock of your computer. Your clock and the clock of Tuan&rsquo;s app can differ, and you would skip rows.</p>
+<p>The rows do not always come in order, so look at all of them. These three cases need care:</p>
+<ul>
+<li><strong>No rows came back.</strong> Keep the watermark you had.</li>
+<li><strong>First run.</strong> There is no watermark yet. It is <code>None</code>.</li>
+<li><strong>All rows are older than the watermark.</strong> Never move it back.</li>
+</ul>
+<p>A short way to get the largest value of a list that may be empty:</p>
+<pre><code class="language-python">max([], default=None)    # None
+</code></pre>
+<p>Comparing <code>None</code> with text fails with <code>TypeError: '&gt;' not supported between instances of 'NoneType' and 'str'</code>. So handle <code>None</code> before you compare.</p>
+<p>Times such as <code>2020-01-10T23:59:30Z</code> compare correctly as text, because all of them have the same format.</p>
+<h2>Ties: use &ldquo;from&rdquo;, not &ldquo;after&rdquo;</h2>
+<p>At the end of day 1, the newest <code>updated_at</code> is <code>2020-01-10T23:59:30Z</code>. Bookings 498, 499 and 500 share it. Booking 501 was saved in that same second, but the API shows it only on day 2, after your first run.</p>
+<p><img alt="A time line of updated_at. Bookings 498, 499 and 500 sit on the watermark 23:59:30, and booking 501, circled in blue, sits on it too. Asking for later than the watermark loses 501. Asking from the watermark on gets it." src="../../images/stage4/cursors_and_state/01_tie_on_watermark.png" /></p>
+<p>If you ask for rows <strong>later than</strong> the watermark (<code>&gt;</code>), booking 501 is lost forever. Ask for rows <strong>from</strong> the watermark on (<code>&gt;=</code>). Some rows then come twice, and that is the price.</p>
+<p>The API parameter <code>updated_since</code> means <code>&gt;=</code>. Run the API with <code>--day 2</code> in your second tab, then ask for 3 rows:</p>
+<pre><code class="language-bash">curl -H &quot;Authorization: Bearer learn-key&quot; &quot;http://127.0.0.1:8765/v2/bookings?limit=3&amp;updated_since=2020-01-10T23:59:30Z&quot;
+</code></pre>
+<p>The answer, trimmed to the ids and <code>updated_at</code>:</p>
+<pre><code class="language-text">498  2020-01-10T23:59:30Z
+499  2020-01-10T23:59:30Z
+500  2020-01-10T23:59:30Z
+&quot;next_cursor&quot;: &quot;MjAyMC0wMS0xMFQyMzo1OTozMFp8NTAw&quot;
+</code></pre>
+<p>The next page starts with 501. To see it, add <code>&amp;cursor=MjAyMC0wMS0xMFQyMzo1OTozMFp8NTAw</code> inside the quotes:</p>
+<pre><code class="language-text">501  2020-01-10T23:59:30Z
+502  2020-01-11T00:10:00Z
+503  2020-01-11T00:45:00Z
+</code></pre>
+<p>Two things here have the word &ldquo;cursor&rdquo;. The <strong>page cursor</strong> (<code>next_cursor</code>) only moves you to the next page of one answer. The <strong>watermark</strong> is what you keep between runs.</p>
+<p>Asking with <code>updated_since=2020-01-10T23:59:31Z</code>, one second later, gives 64 rows instead of 68. Booking 501 is not among them.</p>
+<h2>Save the state in a table</h2>
+<p>Keep one row per <strong>stream</strong>, a kind of data you load, such as <code>bookings</code>:</p>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS _ingest_state (
+    stream VARCHAR PRIMARY KEY,
+    cursor_value VARCHAR NOT NULL
+)
+</code></pre>
+<p><code>PRIMARY KEY</code> means a stream can have only one row. A second plain <code>INSERT</code> for <code>bookings</code> fails:</p>
+<pre><code class="language-text">Constraint Error: Duplicate key &quot;stream: bookings&quot; violates primary key constraint.
+</code></pre>
+<p><code>INSERT OR REPLACE</code> overwrites the row instead. Pass values with <code>?</code>:</p>
+<pre><code class="language-python">conn.execute(&quot;INSERT OR REPLACE INTO _ingest_state VALUES (?, ?)&quot;, [stream, cursor_value])
+row = conn.execute(&quot;SELECT cursor_value FROM _ingest_state WHERE stream = ?&quot;, [stream]).fetchone()
+</code></pre>
+<p><code>fetchone()</code> returns a tuple, or <code>None</code> when there is no row.</p>
+<h2>The order of the steps</h2>
+<ol>
+<li>Read the state.</li>
+<li>Fetch the rows changed since then.</li>
+<li>Load them.</li>
+<li>Save the new state.</li>
+</ol>
+<p>Save the state <strong>last</strong>. Suppose the load fails after you saved first: the watermark says those rows are done, and they are never fetched again. Saved last, a failure only means the next run fetches them again. A repeated row is better than a lost one.</p>
+<p>On the first run there is no state, so <code>since</code> is <code>None</code> and <code>fetch_bookings</code> fetches everything.</p>
+<h2>Run it yourself</h2>
+<p>The last exercise of this stage puts it together. <code>source/warehouse.py</code> already has <code>read_state</code> and <code>write_state</code>, so you can do it even if you skipped that exercise.</p>
+<p>With the API on <code>--day 1</code>, after you finish it:</p>
+<pre><code class="language-bash">python -m exercises.stage4.incremental_load
+</code></pre>
+<pre><code class="language-text">500 rows fetched
+</code></pre>
+<p>Stop the API, start it with <code>--day 2</code>, and run the same command twice:</p>
+<pre><code class="language-text">68 rows fetched
+1 rows fetched
+</code></pre>
+<p>The single row is the one on the new watermark, <code>2020-01-11T22:20:00Z</code>. Now look at the log:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT count(*) AS rows_in_log, count(DISTINCT id) AS bookings FROM raw_bookings_log&quot;
+</code></pre>
+<pre><code class="language-text">┌─────────────┬──────────┐
+│ rows_in_log │ bookings │
+│    int64    │  int64   │
+├─────────────┼──────────┤
+│         569 │      540 │
+└─────────────┴──────────┘
+</code></pre>
+<p>There are more rows than bookings. A log keeps every version: booking 401 is in it as paid and as cancelled. Ties also come twice. Stage 5 makes one row per booking.</p>
+<p>Your numbers differ if you ran the exercise before. To start again from nothing, delete <code>work/warehouse.duckdb</code>. That removes everything you loaded into it.</p>
+<h2>What this does not see</h2>
+<p>A deleted booking never shows up as a change, so booking 77 stays in your log. A row that arrives late with an old <code>updated_at</code> can also be missed. Stage 5 handles both.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Using <code>created_at</code> or <code>id</code> as the cursor field. Updates are missed.</li>
+<li>Adding a second to the watermark, or asking for <code>&gt;</code>. Ties are lost.</li>
+<li>Saving the state before the load.</li>
+<li>Taking the last row&rsquo;s <code>updated_at</code> when the rows are not in order.</li>
+<li>Saving the watermark when no rows came back.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

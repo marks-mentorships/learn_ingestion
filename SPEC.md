@@ -61,7 +61,7 @@ for path, body in re.findall(r"^```\w+ file=(\S+)\n(.*?)^```$", text, re.S | re.
     Path(path).write_text(body, encoding="utf-8")
 PY
 touch source/__init__.py
-cp -R originals exercises
+rm -rf exercises && cp -R originals exercises
 python -m source.generate
 ```
 

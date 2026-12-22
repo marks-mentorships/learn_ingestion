@@ -23,7 +23,7 @@ An exercise has no page of its own. Its `lesson:` points at the page that teache
 
 Build pages and drawings as "Building lessons and drawings" below says. Never edit `.html` by hand.
 
-Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. Copy them with the script in its section 3. Do not retype or "improve" them without running the tests again.
+Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. The script in its section 3 has already copied them into the repo. If you change one, change both places. Do not retype or "improve" them without running the tests again.
 
 ## Shared code
 

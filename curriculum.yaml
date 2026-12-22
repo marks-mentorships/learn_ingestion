@@ -1,0 +1,513 @@
+# curriculum.yaml: every lesson and exercise of the ingestion-learn course.
+#
+# What each item teaches and how it is checked: SPEC.md. Writing rules: CLAUDE.md.
+# Item ids are descriptive, so reordering means moving lines. Never rename an id:
+# learners' progress.txt stores it.
+
+requires:                # read by `ingestion-learn doctor`
+  python: "3.11"         # up to 3.14: dlt does not support 3.15 yet
+  uv: true
+  ports: [8765]          # the booking API of the learner's own runs
+  commands: [curl]
+
+stages:
+  - id: stage_0_setup_and_first_contact
+    title: "Stage 0 — Setup and first contact"
+    items:
+      - id: what_is_ingestion
+        title: "What data ingestion is"
+        type: lesson
+        file: lessons/stage0/what_is_ingestion.html
+
+      - id: the_booking_source
+        title: "The booking API and its four days"
+        type: lesson
+        file: lessons/stage0/the_booking_source.html
+
+      - id: first_request
+        title: "Ask the API your first questions"
+        type: exercise
+        lesson:   lessons/stage0/the_booking_source.html
+        exercise: exercises/stage0/first_request.py
+        original: originals/stage0/first_request.py
+        test:     checks/stage0/test_first_request.py
+        hints:    hints/stage0/first_request.md
+        verifier: local
+
+      - id: first_load
+        title: "Load three bookings into DuckDB"
+        type: exercise
+        lesson:   lessons/stage0/what_is_ingestion.html
+        exercise: exercises/stage0/first_load.py
+        original: originals/stage0/first_load.py
+        test:     checks/stage0/test_first_load.py
+        hints:    hints/stage0/first_load.md
+        verifier: local
+        quiz: quiz/stage0.yaml
+
+  - id: stage_1_load_files
+    title: "Stage 1 — Load files"
+    items:
+      - id: files_as_text
+        title: "CSV files are only text"
+        type: lesson
+        file: lessons/stage1/files_as_text.html
+
+      - id: load_csv_raw
+        title: "Load a CSV as it is"
+        type: exercise
+        lesson:   lessons/stage1/files_as_text.html
+        exercise: exercises/stage1/load_csv_raw.py
+        original: originals/stage1/load_csv_raw.py
+        test:     checks/stage1/test_load_csv_raw.py
+        hints:    hints/stage1/load_csv_raw.md
+        verifier: local
+
+      - id: type_listings
+        title: "Give the listings real types"
+        type: exercise
+        lesson:   lessons/stage1/files_as_text.html
+        exercise: exercises/stage1/type_listings.py
+        original: originals/stage1/type_listings.py
+        test:     checks/stage1/test_type_listings.py
+        hints:    hints/stage1/type_listings.md
+        verifier: local
+
+      - id: json_files
+        title: "JSON, JSON Lines and folders of files"
+        type: lesson
+        file: lessons/stage1/json_files.html
+
+      - id: load_jsonl
+        title: "Load JSON Lines with a nested field"
+        type: exercise
+        lesson:   lessons/stage1/json_files.html
+        exercise: exercises/stage1/load_jsonl.py
+        original: originals/stage1/load_jsonl.py
+        test:     checks/stage1/test_load_jsonl.py
+        hints:    hints/stage1/load_jsonl.md
+        verifier: local
+
+      - id: load_many_files
+        title: "Load a folder of daily files"
+        type: exercise
+        lesson:   lessons/stage1/json_files.html
+        exercise: exercises/stage1/load_many_files.py
+        original: originals/stage1/load_many_files.py
+        test:     checks/stage1/test_load_many_files.py
+        hints:    hints/stage1/load_many_files.md
+        verifier: local
+        quiz: quiz/stage1.yaml
+
+  - id: stage_2_extract_from_an_api
+    title: "Stage 2 — Extract from an API"
+    items:
+      - id: http_requests
+        title: "Requests, answers and status codes"
+        type: lesson
+        file: lessons/stage2/http_requests.html
+
+      - id: get_one_page
+        title: "Fetch one page"
+        type: exercise
+        lesson:   lessons/stage2/http_requests.html
+        exercise: exercises/stage2/get_one_page.py
+        original: originals/stage2/get_one_page.py
+        test:     checks/stage2/test_get_one_page.py
+        hints:    hints/stage2/get_one_page.md
+        verifier: local
+
+      - id: api_key
+        title: "Send a key without writing it down"
+        type: exercise
+        lesson:   lessons/stage2/http_requests.html
+        exercise: exercises/stage2/api_key.py
+        original: originals/stage2/api_key.py
+        test:     checks/stage2/test_api_key.py
+        hints:    hints/stage2/api_key.md
+        verifier: local
+
+      - id: pagination
+        title: "Getting all the pages"
+        type: lesson
+        file: lessons/stage2/pagination.html
+
+      - id: page_numbers
+        title: "Fetch every page"
+        type: exercise
+        lesson:   lessons/stage2/pagination.html
+        exercise: exercises/stage2/page_numbers.py
+        original: originals/stage2/page_numbers.py
+        test:     checks/stage2/test_page_numbers.py
+        hints:    hints/stage2/page_numbers.md
+        verifier: local
+
+      - id: cursor_pages
+        title: "Follow a cursor"
+        type: exercise
+        lesson:   lessons/stage2/pagination.html
+        exercise: exercises/stage2/cursor_pages.py
+        original: originals/stage2/cursor_pages.py
+        test:     checks/stage2/test_cursor_pages.py
+        hints:    hints/stage2/cursor_pages.md
+        verifier: local
+
+      - id: land_raw
+        title: "Save the raw rows, all or nothing"
+        type: exercise
+        lesson:   lessons/stage2/pagination.html
+        exercise: exercises/stage2/land_raw.py
+        original: originals/stage2/land_raw.py
+        test:     checks/stage2/test_land_raw.py
+        hints:    hints/stage2/land_raw.md
+        verifier: local
+        quiz: quiz/stage2.yaml
+
+  - id: stage_3_rate_limits_and_retries
+    title: "Stage 3 — Rate limits and retries"
+    items:
+      - id: when_requests_fail
+        title: "When a request fails"
+        type: lesson
+        file: lessons/stage3/when_requests_fail.html
+
+      - id: should_retry
+        title: "Is it worth a second try?"
+        type: exercise
+        lesson:   lessons/stage3/when_requests_fail.html
+        exercise: exercises/stage3/should_retry.py
+        original: originals/stage3/should_retry.py
+        test:     checks/stage3/test_should_retry.py
+        hints:    hints/stage3/should_retry.md
+        verifier: local
+
+      - id: wait_time
+        title: "How long to wait"
+        type: exercise
+        lesson:   lessons/stage3/when_requests_fail.html
+        exercise: exercises/stage3/wait_time.py
+        original: originals/stage3/wait_time.py
+        test:     checks/stage3/test_wait_time.py
+        hints:    hints/stage3/wait_time.md
+        verifier: local
+
+      - id: polite_clients
+        title: "A client that keeps going"
+        type: lesson
+        file: lessons/stage3/polite_clients.html
+
+      - id: get_with_retry
+        title: "A request that survives"
+        type: exercise
+        lesson:   lessons/stage3/polite_clients.html
+        exercise: exercises/stage3/get_with_retry.py
+        original: originals/stage3/get_with_retry.py
+        test:     checks/stage3/test_get_with_retry.py
+        hints:    hints/stage3/get_with_retry.md
+        verifier: local
+
+      - id: session_retry
+        title: "Let the library retry"
+        type: exercise
+        lesson:   lessons/stage3/polite_clients.html
+        exercise: exercises/stage3/session_retry.py
+        original: originals/stage3/session_retry.py
+        test:     checks/stage3/test_session_retry.py
+        hints:    hints/stage3/session_retry.md
+        verifier: local
+        quiz: quiz/stage3.yaml
+
+  - id: stage_4_full_and_incremental_loads
+    title: "Stage 4 — Full and incremental loads"
+    items:
+      - id: full_or_incremental
+        title: "All of it, or only the changes"
+        type: lesson
+        file: lessons/stage4/full_or_incremental.html
+
+      - id: full_refresh
+        title: "Replace a table safely"
+        type: exercise
+        lesson:   lessons/stage4/full_or_incremental.html
+        exercise: exercises/stage4/full_refresh.py
+        original: originals/stage4/full_refresh.py
+        test:     checks/stage4/test_full_refresh.py
+        hints:    hints/stage4/full_refresh.md
+        verifier: local
+
+      - id: cursors_and_state
+        title: "Remember where you stopped"
+        type: lesson
+        file: lessons/stage4/cursors_and_state.html
+
+      - id: new_watermark
+        title: "Find the new watermark"
+        type: exercise
+        lesson:   lessons/stage4/cursors_and_state.html
+        exercise: exercises/stage4/new_watermark.py
+        original: originals/stage4/new_watermark.py
+        test:     checks/stage4/test_new_watermark.py
+        hints:    hints/stage4/new_watermark.md
+        verifier: local
+
+      - id: state_table
+        title: "Save and read the state"
+        type: exercise
+        lesson:   lessons/stage4/cursors_and_state.html
+        exercise: exercises/stage4/state_table.py
+        original: originals/stage4/state_table.py
+        test:     checks/stage4/test_state_table.py
+        hints:    hints/stage4/state_table.md
+        verifier: local
+
+      - id: incremental_load
+        title: "Load only what changed"
+        type: exercise
+        lesson:   lessons/stage4/cursors_and_state.html
+        exercise: exercises/stage4/incremental_load.py
+        original: originals/stage4/incremental_load.py
+        test:     checks/stage4/test_incremental_load.py
+        hints:    hints/stage4/incremental_load.md
+        verifier: local
+        quiz: quiz/stage4.yaml
+
+  - id: stage_5_loads_you_can_repeat
+    title: "Stage 5 — Loads you can repeat"
+    items:
+      - id: idempotent_loads
+        title: "Running twice must be safe"
+        type: lesson
+        file: lessons/stage5/idempotent_loads.html
+
+      - id: dedupe_latest
+        title: "Keep the latest version"
+        type: exercise
+        lesson:   lessons/stage5/idempotent_loads.html
+        exercise: exercises/stage5/dedupe_latest.py
+        original: originals/stage5/dedupe_latest.py
+        test:     checks/stage5/test_dedupe_latest.py
+        hints:    hints/stage5/dedupe_latest.md
+        verifier: local
+
+      - id: merge_upsert
+        title: "Merge a batch into a table"
+        type: exercise
+        lesson:   lessons/stage5/idempotent_loads.html
+        exercise: exercises/stage5/merge_upsert.py
+        original: originals/stage5/merge_upsert.py
+        test:     checks/stage5/test_merge_upsert.py
+        hints:    hints/stage5/merge_upsert.md
+        verifier: local
+
+      - id: replace_day
+        title: "Reload one day"
+        type: exercise
+        lesson:   lessons/stage5/idempotent_loads.html
+        exercise: exercises/stage5/replace_day.py
+        original: originals/stage5/replace_day.py
+        test:     checks/stage5/test_replace_day.py
+        hints:    hints/stage5/replace_day.md
+        verifier: local
+
+      - id: one_transaction
+        title: "Rows and state together"
+        type: exercise
+        lesson:   lessons/stage5/idempotent_loads.html
+        exercise: exercises/stage5/one_transaction.py
+        original: originals/stage5/one_transaction.py
+        test:     checks/stage5/test_one_transaction.py
+        hints:    hints/stage5/one_transaction.md
+        verifier: local
+
+      - id: late_and_deleted_rows
+        title: "What the cursor does not see"
+        type: lesson
+        file: lessons/stage5/late_and_deleted_rows.html
+
+      - id: lookback_window
+        title: "Look back a little"
+        type: exercise
+        lesson:   lessons/stage5/late_and_deleted_rows.html
+        exercise: exercises/stage5/lookback_window.py
+        original: originals/stage5/lookback_window.py
+        test:     checks/stage5/test_lookback_window.py
+        hints:    hints/stage5/lookback_window.md
+        verifier: local
+
+      - id: mark_deleted
+        title: "Find deleted bookings"
+        type: exercise
+        lesson:   lessons/stage5/late_and_deleted_rows.html
+        exercise: exercises/stage5/mark_deleted.py
+        original: originals/stage5/mark_deleted.py
+        test:     checks/stage5/test_mark_deleted.py
+        hints:    hints/stage5/mark_deleted.md
+        verifier: local
+        quiz: quiz/stage5.yaml
+
+  - id: stage_6_schema_drift
+    title: "Stage 6 — Schema drift"
+    items:
+      - id: schema_drift
+        title: "When the shape changes"
+        type: lesson
+        file: lessons/stage6/schema_drift.html
+
+      - id: detect_drift
+        title: "Compare a row with the expected shape"
+        type: exercise
+        lesson:   lessons/stage6/schema_drift.html
+        exercise: exercises/stage6/detect_drift.py
+        original: originals/stage6/detect_drift.py
+        test:     checks/stage6/test_detect_drift.py
+        hints:    hints/stage6/detect_drift.md
+        verifier: local
+
+      - id: add_columns
+        title: "Make room for new fields"
+        type: exercise
+        lesson:   lessons/stage6/schema_drift.html
+        exercise: exercises/stage6/add_columns.py
+        original: originals/stage6/add_columns.py
+        test:     checks/stage6/test_add_columns.py
+        hints:    hints/stage6/add_columns.md
+        verifier: local
+
+      - id: renamed_column
+        title: "One column from two names"
+        type: exercise
+        lesson:   lessons/stage6/schema_drift.html
+        exercise: exercises/stage6/renamed_column.py
+        original: originals/stage6/renamed_column.py
+        test:     checks/stage6/test_renamed_column.py
+        hints:    hints/stage6/renamed_column.md
+        verifier: local
+
+      - id: contracts_and_quarantine
+        title: "Decide what may come in"
+        type: lesson
+        file: lessons/stage6/contracts_and_quarantine.html
+
+      - id: quarantine_rows
+        title: "Set bad rows aside"
+        type: exercise
+        lesson:   lessons/stage6/contracts_and_quarantine.html
+        exercise: exercises/stage6/quarantine_rows.py
+        original: originals/stage6/quarantine_rows.py
+        test:     checks/stage6/test_quarantine_rows.py
+        hints:    hints/stage6/quarantine_rows.md
+        verifier: local
+        quiz: quiz/stage6.yaml
+
+  - id: stage_7_the_same_pipeline_with_dlt
+    title: "Stage 7 — The same pipeline with dlt"
+    items:
+      - id: dlt_basics
+        title: "What dlt takes over"
+        type: lesson
+        file: lessons/stage7/dlt_basics.html
+
+      - id: first_pipeline
+        title: "Your first pipeline"
+        type: exercise
+        lesson:   lessons/stage7/dlt_basics.html
+        exercise: exercises/stage7/first_pipeline.py
+        original: originals/stage7/first_pipeline.py
+        test:     checks/stage7/test_first_pipeline.py
+        hints:    hints/stage7/first_pipeline.md
+        verifier: local
+
+      - id: dlt_merge
+        title: "Upsert with dlt"
+        type: exercise
+        lesson:   lessons/stage7/dlt_basics.html
+        exercise: exercises/stage7/dlt_merge.py
+        original: originals/stage7/dlt_merge.py
+        test:     checks/stage7/test_dlt_merge.py
+        hints:    hints/stage7/dlt_merge.md
+        verifier: local
+
+      - id: dlt_cursors
+        title: "dlt remembers the cursor"
+        type: lesson
+        file: lessons/stage7/dlt_cursors.html
+
+      - id: dlt_incremental
+        title: "Let dlt remember"
+        type: exercise
+        lesson:   lessons/stage7/dlt_cursors.html
+        exercise: exercises/stage7/dlt_incremental.py
+        original: originals/stage7/dlt_incremental.py
+        test:     checks/stage7/test_dlt_incremental.py
+        hints:    hints/stage7/dlt_incremental.md
+        verifier: local
+
+      - id: dlt_sources_and_contracts
+        title: "Describe the API, control the shape"
+        type: lesson
+        file: lessons/stage7/dlt_sources_and_contracts.html
+
+      - id: rest_api_bookings
+        title: "Describe the API to dlt"
+        type: exercise
+        lesson:   lessons/stage7/dlt_sources_and_contracts.html
+        exercise: exercises/stage7/rest_api_bookings.py
+        original: originals/stage7/rest_api_bookings.py
+        test:     checks/stage7/test_rest_api_bookings.py
+        hints:    hints/stage7/rest_api_bookings.md
+        verifier: local
+
+      - id: dlt_contract
+        title: "Decide what may change"
+        type: exercise
+        lesson:   lessons/stage7/dlt_sources_and_contracts.html
+        exercise: exercises/stage7/dlt_contract.py
+        original: originals/stage7/dlt_contract.py
+        test:     checks/stage7/test_dlt_contract.py
+        hints:    hints/stage7/dlt_contract.md
+        verifier: local
+        quiz: quiz/stage7.yaml
+
+  - id: stage_8_run_it_every_day
+    title: "Stage 8 — Run it every day"
+    items:
+      - id: running_in_production
+        title: "A pipeline that runs without you"
+        type: lesson
+        file: lessons/stage8/running_in_production.html
+
+      - id: load_checks
+        title: "Check a load"
+        type: exercise
+        lesson:   lessons/stage8/running_in_production.html
+        exercise: exercises/stage8/load_checks.py
+        original: originals/stage8/load_checks.py
+        test:     checks/stage8/test_load_checks.py
+        hints:    hints/stage8/load_checks.md
+        verifier: local
+
+      - id: backfill_windows
+        title: "Cut a backfill into windows"
+        type: exercise
+        lesson:   lessons/stage8/running_in_production.html
+        exercise: exercises/stage8/backfill_windows.py
+        original: originals/stage8/backfill_windows.py
+        test:     checks/stage8/test_backfill_windows.py
+        hints:    hints/stage8/backfill_windows.md
+        verifier: local
+
+      - id: final_pipeline
+        title: "The whole pipeline"
+        type: exercise
+        lesson:   lessons/stage8/running_in_production.html
+        exercise: exercises/stage8/final_pipeline.py
+        original: originals/stage8/final_pipeline.py
+        test:     checks/stage8/test_final_pipeline.py
+        hints:    hints/stage8/final_pipeline.md
+        verifier: local
+
+      - id: choosing_a_tool
+        title: "Write it, or use a tool"
+        type: lesson
+        file: lessons/stage8/choosing_a_tool.html
+        quiz: quiz/stage8.yaml

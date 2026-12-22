@@ -81,6 +81,10 @@ print(conn.execute(&quot;SELECT * FROM cities ORDER BY id&quot;).fetchall())
 <pre><code class="language-text">Catalog Error: Table with name &quot;cities&quot; already exists!
 </code></pre>
 <p>With <code>IF NOT EXISTS</code>, DuckDB keeps the table and its rows, and goes on. An insert after it adds rows again. It does not check whether they are already there. Stage 5 fixes that.</p>
+<p>Pressing <code>v</code> checks your code with its own database. It does not fill your warehouse. To do that after <code>first_load</code> passes, run the file yourself:</p>
+<pre><code class="language-bash">python -m exercises.stage0.first_load
+</code></pre>
+<p>It prints <code>3 rows in raw_bookings</code>. Run it again and it prints <code>6 rows in raw_bookings</code>: the same three bookings, twice.</p>
 <h2>Setup</h2>
 <p>Run this once in your own terminal tab, inside <code>~/learn_ingestion</code>, with the environment active:</p>
 <pre><code class="language-bash">ingestion-learn doctor

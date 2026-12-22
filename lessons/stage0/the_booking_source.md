@@ -62,8 +62,14 @@ Ask for one booking per page:
 curl -s "http://127.0.0.1:8765/bookings?page=1&per_page=1"
 ```
 
+The answer is one long line. It is wrapped here to fit the page.
+
 ```json
-{"data": [{"id": 500, "user_id": 8, "listing_id": 7, "status": "paid", "nights": 3, "amount": 1830000, "contact": {"country": "VN", "language": "vi"}, "extras": [{"code": "motorbike", "price": 150000}], "created_at": "2020-01-10T17:30:00Z", "updated_at": "2020-01-10T23:59:30Z"}], "page": 1, "per_page": 1, "total": 500, "total_pages": 500}
+{"data": [{"id": 500, "user_id": 8, "listing_id": 7, "status": "paid", "nights": 3,
+ "amount": 1830000, "contact": {"country": "VN", "language": "vi"},
+ "extras": [{"code": "motorbike", "price": 150000}],
+ "created_at": "2020-01-10T17:30:00Z", "updated_at": "2020-01-10T23:59:30Z"}],
+ "page": 1, "per_page": 1, "total": 500, "total_pages": 500}
 ```
 
 - `data` is the list of bookings on this page.
@@ -82,10 +88,27 @@ curl -s -H "Authorization: Bearer learn-key" "http://127.0.0.1:8765/v2/bookings?
 ```
 
 ```json
-{"data": [{"id": 1, "user_id": 7, "listing_id": 5, "status": "paid", "nights": 3, "amount": 3180000, "contact": {"country": "US", "language": "en"}, "extras": [{"code": "breakfast", "price": 80000}, {"code": "airport_pickup", "price": 250000}, {"code": "motorbike", "price": 150000}], "created_at": "2019-12-30T00:30:00Z", "updated_at": "2019-12-30T00:30:00Z"}], "next_cursor": "MjAxOS0xMi0zMFQwMDozMDowMFp8MQ=="}
+{"data": [{"id": 1, "user_id": 7, "listing_id": 5, "status": "paid", "nights": 3,
+ "amount": 3180000, "contact": {"country": "US", "language": "en"},
+ "extras": [{"code": "breakfast", "price": 80000}, {"code": "airport_pickup", "price": 250000}, {"code": "motorbike", "price": 150000}],
+ "created_at": "2019-12-30T00:30:00Z", "updated_at": "2019-12-30T00:30:00Z"}],
+ "next_cursor": "MjAxOS0xMi0zMFQwMDozMDowMFp8MQ=="}
 ```
 
 Without the right key, the API answers with the **status code** 401. A status code is the number that says how a request went. 200 is success. 401 means no valid key.
+
+To see only the status code of a request, add two options:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/health
+```
+
+```text
+200
+```
+
+- `-o /dev/null` throws the answer away.
+- `-w "%{http_code}\n"` prints the status code.
 
 `next_cursor` is the **page cursor**: you send it back to get the next page. Stage 2 uses it.
 
@@ -146,7 +169,7 @@ The checks start their own API and use their own database. Nothing you do in `wo
 
 - Running `curl` in the tab where the API runs. That tab is busy. Use another one.
 - Starting the API twice. The second one stops with `Could not use port 8765: ... Stop the other program or pass --port 8766.`
-- Seeing `curl` print nothing. With `-s` it is silent when nothing answers. Check that the API is still running.
+- Seeing `curl` print nothing. With `-s` it is silent when nothing answers. Check that the API is still running. With `-w "%{http_code}\n"` it prints `000`, which is not a status code.
 - Leaving the API on day 2 and wondering why the counts differ. Restart it without `--day`.
 
 Press `n` and do the exercise.

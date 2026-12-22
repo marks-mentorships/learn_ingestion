@@ -69,7 +69,12 @@ source .venv/bin/activate
 <p>Ask for one booking per page:</p>
 <pre><code class="language-bash">curl -s &quot;http://127.0.0.1:8765/bookings?page=1&amp;per_page=1&quot;
 </code></pre>
-<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 500, &quot;user_id&quot;: 8, &quot;listing_id&quot;: 7, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3, &quot;amount&quot;: 1830000, &quot;contact&quot;: {&quot;country&quot;: &quot;VN&quot;, &quot;language&quot;: &quot;vi&quot;}, &quot;extras&quot;: [{&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}], &quot;created_at&quot;: &quot;2020-01-10T17:30:00Z&quot;, &quot;updated_at&quot;: &quot;2020-01-10T23:59:30Z&quot;}], &quot;page&quot;: 1, &quot;per_page&quot;: 1, &quot;total&quot;: 500, &quot;total_pages&quot;: 500}
+<p>The answer is one long line. It is wrapped here to fit the page.</p>
+<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 500, &quot;user_id&quot;: 8, &quot;listing_id&quot;: 7, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3,
+ &quot;amount&quot;: 1830000, &quot;contact&quot;: {&quot;country&quot;: &quot;VN&quot;, &quot;language&quot;: &quot;vi&quot;},
+ &quot;extras&quot;: [{&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}],
+ &quot;created_at&quot;: &quot;2020-01-10T17:30:00Z&quot;, &quot;updated_at&quot;: &quot;2020-01-10T23:59:30Z&quot;}],
+ &quot;page&quot;: 1, &quot;per_page&quot;: 1, &quot;total&quot;: 500, &quot;total_pages&quot;: 500}
 </code></pre>
 <ul>
 <li><code>data</code> is the list of bookings on this page.</li>
@@ -82,9 +87,22 @@ source .venv/bin/activate
 <p>The <code>/v2</code> paths need an <strong>API key</strong>, a secret text that tells the API who is asking. You send it in a header. The key of this practice API is <code>learn-key</code>.</p>
 <pre><code class="language-bash">curl -s -H &quot;Authorization: Bearer learn-key&quot; &quot;http://127.0.0.1:8765/v2/bookings?limit=1&quot;
 </code></pre>
-<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 1, &quot;user_id&quot;: 7, &quot;listing_id&quot;: 5, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3, &quot;amount&quot;: 3180000, &quot;contact&quot;: {&quot;country&quot;: &quot;US&quot;, &quot;language&quot;: &quot;en&quot;}, &quot;extras&quot;: [{&quot;code&quot;: &quot;breakfast&quot;, &quot;price&quot;: 80000}, {&quot;code&quot;: &quot;airport_pickup&quot;, &quot;price&quot;: 250000}, {&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}], &quot;created_at&quot;: &quot;2019-12-30T00:30:00Z&quot;, &quot;updated_at&quot;: &quot;2019-12-30T00:30:00Z&quot;}], &quot;next_cursor&quot;: &quot;MjAxOS0xMi0zMFQwMDozMDowMFp8MQ==&quot;}
+<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 1, &quot;user_id&quot;: 7, &quot;listing_id&quot;: 5, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3,
+ &quot;amount&quot;: 3180000, &quot;contact&quot;: {&quot;country&quot;: &quot;US&quot;, &quot;language&quot;: &quot;en&quot;},
+ &quot;extras&quot;: [{&quot;code&quot;: &quot;breakfast&quot;, &quot;price&quot;: 80000}, {&quot;code&quot;: &quot;airport_pickup&quot;, &quot;price&quot;: 250000}, {&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}],
+ &quot;created_at&quot;: &quot;2019-12-30T00:30:00Z&quot;, &quot;updated_at&quot;: &quot;2019-12-30T00:30:00Z&quot;}],
+ &quot;next_cursor&quot;: &quot;MjAxOS0xMi0zMFQwMDozMDowMFp8MQ==&quot;}
 </code></pre>
 <p>Without the right key, the API answers with the <strong>status code</strong> 401. A status code is the number that says how a request went. 200 is success. 401 means no valid key.</p>
+<p>To see only the status code of a request, add two options:</p>
+<pre><code class="language-bash">curl -s -o /dev/null -w &quot;%{http_code}\n&quot; http://127.0.0.1:8765/health
+</code></pre>
+<pre><code class="language-text">200
+</code></pre>
+<ul>
+<li><code>-o /dev/null</code> throws the answer away.</li>
+<li><code>-w "%{http_code}\n"</code> prints the status code.</li>
+</ul>
 <p><code>next_cursor</code> is the <strong>page cursor</strong>: you send it back to get the next page. Stage 2 uses it.</p>
 <h2>Days</h2>
 <p>The source changes over time, like a real one. You choose the day when you start the API. Stop it with <strong>Ctrl + C</strong>, then start it again:</p>
@@ -149,7 +167,7 @@ source .venv/bin/activate
 <ul>
 <li>Running <code>curl</code> in the tab where the API runs. That tab is busy. Use another one.</li>
 <li>Starting the API twice. The second one stops with <code>Could not use port 8765: ... Stop the other program or pass --port 8766.</code></li>
-<li>Seeing <code>curl</code> print nothing. With <code>-s</code> it is silent when nothing answers. Check that the API is still running.</li>
+<li>Seeing <code>curl</code> print nothing. With <code>-s</code> it is silent when nothing answers. Check that the API is still running. With <code>-w "%{http_code}\n"</code> it prints <code>000</code>, which is not a status code.</li>
 <li>Leaving the API on day 2 and wondering why the counts differ. Restart it without <code>--day</code>.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>

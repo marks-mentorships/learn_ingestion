@@ -97,6 +97,14 @@ Catalog Error: Table with name "cities" already exists!
 
 With `IF NOT EXISTS`, DuckDB keeps the table and its rows, and goes on. An insert after it adds rows again. It does not check whether they are already there. Stage 5 fixes that.
 
+Pressing `v` checks your code with its own database. It does not fill your warehouse. To do that after `first_load` passes, run the file yourself:
+
+```bash
+python -m exercises.stage0.first_load
+```
+
+It prints `3 rows in raw_bookings`. Run it again and it prints `6 rows in raw_bookings`: the same three bookings, twice.
+
 ## Setup
 
 Run this once in your own terminal tab, inside `~/learn_ingestion`, with the environment active:

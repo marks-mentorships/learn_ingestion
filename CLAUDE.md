@@ -78,7 +78,7 @@ Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. The 
 
 ## Quizzes
 
-One file per stage, 8 to 12 questions, on the topics in `SPEC.md`: `multiple_choice` with options `a` to `d` or True/False, an `explanation`, and a `related_item` that names an item id from this stage.
+One file per stage, 6 to 8 questions, on the topics in `SPEC.md`: `multiple_choice` with options `a` to `d` or True/False, an `explanation`, and a `related_item` that names an item id from this stage.
 
 - The correct option must not be the longest one.
 - Spread the correct answers across a, b, c and d.

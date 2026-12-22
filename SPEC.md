@@ -2651,7 +2651,7 @@ def incremental_load(conn, base_url: str) -> int:
     return len(rows)
 ```
 
-**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; a run with nothing new fetches 1 row (the one on the watermark). **Scaffold fails:** `NotImplementedError`. Adding a second to the cursor loses 501.
+**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; after day 2, a run with nothing new fetches 1 row, the one on the watermark (a rerun on day 1 fetches 3, the ties). **Scaffold fails:** `NotImplementedError`. Adding a second to the cursor loses 501.
 
 **Check.**
 

@@ -1,6 +1,6 @@
 // size: 2000x1050
 // out: images/stage0/what_is_ingestion/01_extract_and_load.png
-// Reader gets: ingestion is the two steps in the middle, extract and load; modeling and charts come after.
+// Reader gets: ingestion is the two steps in the middle, extract and load; charts come after.
 highlight(560,395,640,170);                       // the two steps this course is about
 // sources
 text('sources',290,110,56);
@@ -20,8 +20,8 @@ arrow([[1170,480],[1225,470],[1275,480]]);
 // warehouse
 text('warehouse (DuckDB)',1455,110,52);
 cyl(1290,150,330,640);
-rect(1325,290,260,110,{strokeWidth:2.6});text('raw_bookings',1455,340,38);text('500 rows',1455,382,34,'middle',GREY);
-rect(1325,570,260,110,{strokeWidth:2.6});text('stg_bookings',1455,637,38);
+rect(1310,290,290,110,{strokeWidth:2.6});text('raw_bookings',1455,340,38);text('500 rows',1455,382,34,'middle',GREY);
+rect(1310,570,290,110,{strokeWidth:2.6});text('stg_bookings',1455,637,38);
 arrow([[1530,405],[1542,485],[1530,562]],{strokeWidth:2.6});text('transform',1515,498,34,'end');
 // chart
 arrow([[1625,625],[1665,605],[1700,615]],{strokeWidth:2.6});
@@ -29,6 +29,6 @@ line(1720,470,1720,700);line(1720,700,1940,700);
 [[1740,90],[1790,130],[1840,110],[1890,180]].forEach(([x,h])=>rect(x,700-h,34,h,{strokeWidth:2.4}));
 text("Linh's chart",1830,765,40);
 // scope
-line(95,850,1230,846,{strokeWidth:1.8});text('ingestion: this course',660,915,46);
-line(1300,850,1940,846,{strokeWidth:1.8});text('modeling and dashboards: later',1600,915,42,'middle',GREY);
+line(95,850,1620,846,{strokeWidth:1.8});text('this course',857,915,46);
+line(1700,850,1940,848,{strokeWidth:1.8});text('later',1820,915,42,'middle',GREY);
 signature();

@@ -25,7 +25,7 @@ questions:
       d: "It is the primary key of the table in the source"
     answer: a
     explanation: |
-      The load asks for rows with a larger value than before. A change that does not raise the value is never fetched.
+      The load asks for rows from the saved value on. A change that does not raise the value can be missed.
     related_item: cursors_and_state
 
   - id: stage4_03

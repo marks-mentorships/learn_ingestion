@@ -19,11 +19,11 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <pre><code class="language-text">day 1:  id 401  paid       created_at 2020-01-09T08:30:00Z  updated_at 2020-01-09T08:30:00Z
 day 2:  id 401  cancelled  created_at 2020-01-09T08:30:00Z  updated_at 2020-01-11T01:00:00Z
 </code></pre>
-<p>(Two rows of the data, side by side.)</p>
+<p>(Trimmed to four fields.)</p>
 <ul>
 <li><code>updated_at</code> moved. A load that follows it sees the cancellation.</li>
 <li><code>created_at</code> did not move. A load that follows it keeps booking 401 as paid forever.</li>
-<li><code>id</code> did not move either, for the same reason.</li>
+<li><code>id</code> never changes, so a load that follows it misses the cancellation too.</li>
 </ul>
 <h2>The watermark and the state</h2>
 <p>The <strong>watermark</strong> is the largest cursor value you have loaded. The <strong>state</strong> is the watermark saved somewhere, so the next run can read it.</p>

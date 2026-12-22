@@ -13,11 +13,11 @@ day 1:  id 401  paid       created_at 2020-01-09T08:30:00Z  updated_at 2020-01-0
 day 2:  id 401  cancelled  created_at 2020-01-09T08:30:00Z  updated_at 2020-01-11T01:00:00Z
 ```
 
-(Two rows of the data, side by side.)
+(Trimmed to four fields.)
 
 - `updated_at` moved. A load that follows it sees the cancellation.
 - `created_at` did not move. A load that follows it keeps booking 401 as paid forever.
-- `id` did not move either, for the same reason.
+- `id` never changes, so a load that follows it misses the cancellation too.
 
 ## The watermark and the state
 

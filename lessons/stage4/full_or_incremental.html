@@ -20,7 +20,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li>It repairs itself. If yesterday&rsquo;s load was wrong, today&rsquo;s load overwrites it.</li>
 <li>It sees deletes. A booking that is gone from the source is gone from your table.</li>
 </ul>
-<p>On day 3, Tuan&rsquo;s app has deleted booking 77. After a full load each day:</p>
+<p>On day 3, Tuan&rsquo;s app has deleted booking 77. An runs this query after each full load:</p>
 <pre><code class="language-bash">python -m source.warehouse &quot;SELECT count(*) AS bookings, count(*) FILTER (WHERE id = 77) AS booking_77 FROM raw_bookings&quot;
 </code></pre>
 <p>After the load on day 3:</p>
@@ -82,7 +82,10 @@ conn.execute(&quot;COMMIT&quot;)
 </ul>
 <p>The exercises from this stage on use <code>source/client.py</code> to call the API. Its <code>fetch_bookings(base_url)</code> returns every booking as a list. These two files also contain answers to some exercises. That is on purpose, so you can go on if you skipped one.</p>
 <h2>Run it yourself</h2>
-<p>Start the API in a second terminal tab (<strong>Mac:</strong> Cmd + T. <strong>WSL:</strong> Ctrl + Shift + D), in <code>~/learn_ingestion</code> with the environment active:</p>
+<p>Start the API in a second terminal tab, in <code>~/learn_ingestion</code> with the environment active. To open the tab:</p>
+<p><strong>Mac:</strong> press Cmd + T.</p>
+<p><strong>WSL:</strong> press Ctrl + Shift + D.</p>
+<p>Then run:</p>
 <pre><code class="language-bash">python -m source.api --day 1
 </code></pre>
 <p>After you finish the exercise, run it in your first tab:</p>

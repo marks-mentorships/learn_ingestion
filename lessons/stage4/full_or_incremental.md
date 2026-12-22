@@ -10,7 +10,7 @@ A **full load** fetches everything and replaces the table.
 - It repairs itself. If yesterday's load was wrong, today's load overwrites it.
 - It sees deletes. A booking that is gone from the source is gone from your table.
 
-On day 3, Tuan's app has deleted booking 77. After a full load each day:
+On day 3, Tuan's app has deleted booking 77. An runs this query after each full load:
 
 ```bash
 python -m source.warehouse "SELECT count(*) AS bookings, count(*) FILTER (WHERE id = 77) AS booking_77 FROM raw_bookings"
@@ -100,7 +100,13 @@ The exercises from this stage on use `source/client.py` to call the API. Its `fe
 
 ## Run it yourself
 
-Start the API in a second terminal tab (**Mac:** Cmd + T. **WSL:** Ctrl + Shift + D), in `~/learn_ingestion` with the environment active:
+Start the API in a second terminal tab, in `~/learn_ingestion` with the environment active. To open the tab:
+
+**Mac:** press Cmd + T.
+
+**WSL:** press Ctrl + Shift + D.
+
+Then run:
 
 ```bash
 python -m source.api --day 1

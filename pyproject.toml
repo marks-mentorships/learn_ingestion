@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ingestion-learn"
+version = "0.1.0"
+description = "Learn data ingestion: an interactive terminal course."
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
+    "dlt[duckdb]==1.33.0",
+    "duckdb==2.0.1",
+    "requests==2.34.2",
+    "pytest==9.2.0",
+]
+
+[project.scripts]
+ingestion-learn = "cli.main:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cli*", "source*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

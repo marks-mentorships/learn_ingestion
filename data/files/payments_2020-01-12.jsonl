@@ -1,0 +1,36 @@
+{"payment_id": "pay_0084", "booking_id": 504, "amount": 470000, "method": {"type": "card", "last4": "8489"}, "paid_at": "2020-01-12T03:20:00Z"}
+{"payment_id": "pay_0085", "booking_id": 506, "amount": 1320000, "method": {"type": "cash"}, "paid_at": "2020-01-12T04:40:00Z"}
+{"payment_id": "pay_0086", "booking_id": 508, "amount": 1140000, "method": {"type": "card", "last4": "4838"}, "paid_at": "2020-01-12T06:00:00Z"}
+{"payment_id": "pay_0087", "booking_id": 512, "amount": 1880000, "method": {"type": "card", "last4": "1021"}, "paid_at": "2020-01-12T08:40:00Z"}
+{"payment_id": "pay_0088", "booking_id": 514, "amount": 1860000, "method": {"type": "card", "last4": "2647"}, "paid_at": "2020-01-12T10:00:00Z"}
+{"payment_id": "pay_0089", "booking_id": 516, "amount": 470000, "method": {"type": "cash"}, "paid_at": "2020-01-12T11:20:00Z"}
+{"payment_id": "pay_0090", "booking_id": 520, "amount": 1680000, "method": {"type": "card", "last4": "0230"}, "paid_at": "2020-01-12T14:00:00Z"}
+{"payment_id": "pay_0091", "booking_id": 522, "amount": 2500000, "method": {"type": "cash"}, "paid_at": "2020-01-12T15:20:00Z"}
+{"payment_id": "pay_0092", "booking_id": 524, "amount": 1490000, "method": {"type": "card", "last4": "1466"}, "paid_at": "2020-01-12T16:40:00Z"}
+{"payment_id": "pay_0093", "booking_id": 528, "amount": 1190000, "method": {"type": "card", "last4": "0270"}, "paid_at": "2020-01-12T19:20:00Z"}
+{"payment_id": "pay_0094", "booking_id": 530, "amount": 670000, "method": {"type": "card", "last4": "9785"}, "paid_at": "2020-01-12T20:40:00Z"}
+{"payment_id": "pay_0095", "booking_id": 542, "amount": 1680000, "method": {"type": "cash"}, "paid_at": "2020-01-12T01:00:00Z"}
+{"payment_id": "pay_0096", "booking_id": 543, "amount": 1740000, "method": {"type": "cash"}, "paid_at": "2020-01-12T01:45:00Z"}
+{"payment_id": "pay_0097", "booking_id": 544, "amount": 420000, "method": {"type": "card", "last4": "3666"}, "paid_at": "2020-01-12T02:30:00Z"}
+{"payment_id": "pay_0098", "booking_id": 546, "amount": 840000, "method": {"type": "card", "last4": "7719"}, "paid_at": "2020-01-12T04:00:00Z"}
+{"payment_id": "pay_0099", "booking_id": 547, "amount": 3050000, "method": {"type": "card", "last4": "7790"}, "paid_at": "2020-01-12T04:45:00Z"}
+{"payment_id": "pay_0100", "booking_id": 548, "amount": 1490000, "method": {"type": "card", "last4": "2230"}, "paid_at": "2020-01-12T05:30:00Z"}
+{"payment_id": "pay_0101", "booking_id": 549, "amount": 2180000, "method": {"type": "cash"}, "paid_at": "2020-01-12T06:15:00Z"}
+{"payment_id": "pay_0102", "booking_id": 550, "amount": 1240000, "method": {"type": "cash"}, "paid_at": "2020-01-12T07:00:00Z"}
+{"payment_id": "pay_0103", "booking_id": 551, "amount": 2240000, "method": {"type": "cash"}, "paid_at": "2020-01-12T07:45:00Z"}
+{"payment_id": "pay_0104", "booking_id": 552, "amount": 420000, "method": {"type": "cash"}, "paid_at": "2020-01-12T08:30:00Z"}
+{"payment_id": "pay_0105", "booking_id": 553, "amount": 1090000, "method": {"type": "cash"}, "paid_at": "2020-01-12T09:15:00Z"}
+{"payment_id": "pay_0106", "booking_id": 554, "amount": 2480000, "method": {"type": "cash"}, "paid_at": "2020-01-12T10:00:00Z"}
+{"payment_id": "pay_0107", "booking_id": 555, "amount": 2500000, "method": {"type": "card", "last4": "5176"}, "paid_at": "2020-01-12T10:45:00Z"}
+{"payment_id": "pay_0108", "booking_id": 557, "amount": 1650000, "method": {"type": "card", "last4": "0289"}, "paid_at": "2020-01-12T12:15:00Z"}
+{"payment_id": "pay_0109", "booking_id": 558, "amount": 2400000, "method": {"type": "card", "last4": "2794"}, "paid_at": "2020-01-12T13:00:00Z"}
+{"payment_id": "pay_0110", "booking_id": 559, "amount": 2900000, "method": {"type": "card", "last4": "6925"}, "paid_at": "2020-01-12T13:45:00Z"}
+{"payment_id": "pay_0111", "booking_id": 560, "amount": 410000, "method": {"type": "cash"}, "paid_at": "2020-01-12T14:30:00Z"}
+{"payment_id": "pay_0112", "booking_id": 561, "amount": 3100000, "method": {"type": "card", "last4": "9370"}, "paid_at": "2020-01-12T15:15:00Z"}
+{"payment_id": "pay_0113", "booking_id": 562, "amount": 2070000, "method": {"type": "cash"}, "paid_at": "2020-01-12T16:00:00Z"}
+{"payment_id": "pay_0114", "booking_id": 564, "amount": 470000, "method": {"type": "cash"}, "paid_at": "2020-01-12T17:30:00Z"}
+{"payment_id": "pay_0115", "booking_id": 566, "amount": 2480000, "method": {"type": "card", "last4": "2204"}, "paid_at": "2020-01-12T19:00:00Z"}
+{"payment_id": "pay_0116", "booking_id": 567, "amount": 1830000, "method": {"type": "card", "last4": "1967"}, "paid_at": "2020-01-12T19:45:00Z"}
+{"payment_id": "pay_0117", "booking_id": 568, "amount": 1980000, "method": {"type": "card", "last4": "6240"}, "paid_at": "2020-01-12T20:30:00Z"}
+{"payment_id": "pay_0118", "booking_id": 569, "amount": 530000, "method": {"type": "cash"}, "paid_at": "2020-01-12T21:15:00Z"}
+{"payment_id": "pay_0119", "booking_id": 570, "amount": 1680000, "method": {"type": "cash"}, "paid_at": "2020-01-12T22:00:00Z"}

@@ -21,7 +21,7 @@ The course runs on the shared engine (`learn_engine`). This repo holds only cont
 
 An exercise has no page of its own. Its `lesson:` points at the page that teaches it, so one page serves one to four exercises. Make sure the page covers all of them. An id never changes: `progress.txt` stores it.
 
-After writing Markdown, build the HTML: `uv run python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
+Build pages and drawings as "Building lessons and drawings" below says. Never edit `.html` by hand.
 
 Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. Copy them with the script in its section 3. Do not retype or "improve" them without running the tests again.
 
@@ -89,15 +89,72 @@ One file per stage, 8 to 12 questions, on the topics in `SPEC.md`: `multiple_cho
 
 Load the `draw-like-me` skill and follow its style: ink on white, handwriting, one violet highlight on the point, at most one blue accent. `SPEC.md` names the one drawing each lesson must have. Add a second only if a section needs it.
 
-- Copy the pipeline (`helpers.js`, `render.py`, `package.json`) from [learn_git_github](https://github.com/marks-mentorships/learn_git_github) `drawings/`.
 - Draw real data: booking numbers, times, row counts and field names from `SPEC.md` section 4.
 - Open every PNG. Check for cut-off text, overlaps, arrows that point at the wrong thing, and wrong numbers. Render again until it is clean.
 - The alt text says what the picture shows, not "diagram".
 
+## Building lessons and drawings
+
+Run everything from the repo root. Prefix `uv run` with `env -u VIRTUAL_ENV` if another virtual environment is active.
+
+**A lesson page.** Write `lessons/stageN/<id>.md`, where `<id>` is the item id in `curriculum.yaml`. Then build that one page and commit both files:
+
+```bash
+uv run python build_lessons.py lessons/stageN/<id>.md     # writes lessons/stageN/<id>.html
+```
+
+- Without arguments it builds every page. Do not do that while others are working.
+- The first line must be `# Title`. It becomes the browser title.
+- Put flags and code in backticks. In plain prose, `--day` becomes a dash and straight quotes become curly.
+- Leave an empty line before a list, a table and a code fence.
+- Show an image with `![what the picture shows](../../images/stageN/<id>/01_name.png)`.
+
+**A drawing.** Write `drawings/src/stageN/<lesson id>/NN_name.js`. Number from `01`. Use lowercase words and `_` in the name. Then render that one file and commit the `.js` and the `.png`:
+
+```bash
+(cd drawings && npm ci && npx playwright install chromium-headless-shell)   # once per clone
+~/.nvm/versions/node/v22.23.2/bin/node drawings/render.mjs drawings/src/stageN/<lesson id>/NN_name.js
+```
+
+Use Node 22 (the path above is where nvm puts it). `drawings/node_modules` is not committed. If it already exists, skip the first line.
+
+The file starts with three comment lines. `out:` decides where the PNG goes, and its folder and name must match the source file:
+
+```js
+// size: 2000x1050
+// out: images/stage0/what_is_ingestion/01_extract_and_load.png
+// Reader gets: one sentence, what the reader understands at a glance.
+```
+
+The rest is JavaScript with these helpers in scope (defined in `drawings/render.mjs`):
+
+| Helper | Draws |
+|---|---|
+| `rect(x,y,w,h,o)`, `ell(cx,cy,w,h,o)`, `line(x1,y1,x2,y2,o)`, `curve(points,o)` | rough ink shapes. `o` is optional, such as `{strokeWidth:2.6}` |
+| `arrow(points,o)` | a curved arrow through 3 points. `{stroke:BLUE}` for the one accent |
+| `highlight(x,y,w,h)` | the violet swipe. Call it before the ink that goes on top |
+| `text(s,x,y,size,anchor,color)` | one line. `anchor` is `'middle'` (default), `'start'` or `'end'` |
+| `lines(array,x,y,size,lineHeight,anchor,color)` | several lines, for code and output |
+| `cyl(x,y,w,h)` | a database cylinder |
+| `frame(x,y,w,h,'terminal' or 'browser' or 'editor',title)` | a window. Returns the y where its content starts |
+| `person(x,groundY,{pose,mood,look,s})` | a stick person. `s:0.7` makes it smaller |
+| `signature()` | `AE Handbook`, bottom right. Every drawing ends with it |
+
+Colours: `INK`, `GREY`, `BLUE`, `VIOLET`. The canvas is `W` by `H`.
+
+Rules for the picture:
+
+- 2000 wide, 900 to 1200 high. No title in the picture.
+- Text is 34px or larger, code 36 to 44px. The page shows the image at about 40% of its size.
+- Ink on white, rough.js, handwriting. At most one violet highlight and one blue accent. Everything else is black or grey.
+- Real data and not icons: booking numbers, times, row counts, field names. No logos.
+
+`drawings/src/stage0/what_is_ingestion/01_extract_and_load.js` is a working example.
+
 ## Tests
 
 ```bash
-uv run pytest -q                          # solutions pass, scaffolds fail (a few minutes)
+uv run pytest -q                          # solutions pass, scaffolds fail (about 2 minutes)
 uv run python -m pytest checks/stage5     # your own answers in exercises/, as the learner's check runs them
 uv run ingestion-learn lint               # curriculum and files agree
 ```
@@ -105,7 +162,10 @@ uv run ingestion-learn lint               # curriculum and files agree
 ## Rules for agents working in parallel
 
 - Touch only your own stage's files: `lessons/stageN/`, `exercises/stageN/`, `originals/stageN/`, `solutions/stageN/`, `checks/stageN/`, `hints/stageN/`, `quiz/stageN.yaml`, `drawings/src/stageN/`, `images/stageN/`.
+- Build and render only your own files, by path.
 - Do not edit `curriculum.yaml`, `cli/`, `source/`, `data/`, `checks/conftest.py` or `tests/`. If something there is wrong, say so in your report.
+- To try a solution, copy the repo to a scratch folder. `exercises/` must stay unsolved: it is what learners get.
+- Use your own database file for trial runs. Everything in `work/` is shared, and DuckDB allows one writing program at a time.
 - Do not start the API on port 8765 while another agent may be using it. Pass `--port`.
 - Do not commit or push unless your task says so.
 - Link only to public repos. `learn_dbt`, `learn_airflow` and `learn_spark` are private: name no link to them.

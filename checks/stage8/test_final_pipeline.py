@@ -1,0 +1,57 @@
+import duckdb
+import pytest
+
+from source.api import load_day
+from checks.conftest import call, load_exercise
+
+module = load_exercise("stage8.final_pipeline")
+
+
+@pytest.fixture
+def pipeline(api, tmp_path):
+    server = api(faults={2: (503, {}), 9: (429, {"Retry-After": "2"})})
+    db, slept = str(tmp_path / "final.duckdb"), []
+
+    def run(day):
+        server.set_day(day)
+        return call(module.run, server.url, db, sleep=slept.append)
+
+    def query(sql):
+        with duckdb.connect(db, read_only=True) as conn:
+            return conn.execute(sql).fetchall()
+
+    run.query, run.server, run.slept = query, server, slept
+    return run
+
+
+def test_three_days(pipeline):
+    got = [pipeline(day) for day in (1, 2, 3)]
+    assert [g["total"] for g in got if g] == [500, 540, 570], f"Your totals: {[g and g.get('total') for g in got]}, expected 500, 540, 570."
+    assert pipeline.slept == [1, 2], f"The API failed twice, but sleep was called with {pipeline.slept}. Pass sleep=sleep to the fetch helpers."
+    assert got[2]["deleted"] == 3, "Three bookings are gone on day 3. Mark them with is_deleted."
+
+
+def test_warehouse_matches_the_source(pipeline):
+    for day in (1, 2, 3):
+        pipeline(day)
+    got = dict(pipeline.query("SELECT id, status FROM bookings WHERE NOT is_deleted"))
+    want = {r["id"]: r["status"] for r in load_day(3)}
+    wrong = sorted(i for i in want.keys() | got.keys() if want.get(i) != got.get(i))
+    assert not wrong, f"These bookings differ from the source: {wrong[:5]}. 121 and 122 came late: use a lookback of 3 hours."
+
+
+def test_only_changes_are_fetched(pipeline):
+    pipeline(1)
+    before = len(pipeline.server.requests)
+    second = pipeline(2)
+    asked = [r["params"] for r in pipeline.server.requests[before:] if r["path"] == "/v2/bookings"]
+    assert asked and asked[0].get("updated_since"), "The second run asked for everything. Read the saved watermark."
+    assert second["fetched"] < 100, f"The second run fetched {second['fetched']} rows. Only changes and the lookback should come."
+
+
+def test_running_a_day_twice(pipeline):
+    for day in (1, 2, 3):
+        pipeline(day)
+    once = pipeline.query("SELECT id, status, updated_at, is_deleted FROM bookings ORDER BY id")
+    pipeline(3)
+    assert pipeline.query("SELECT id, status, updated_at, is_deleted FROM bookings ORDER BY id") == once, "Running day 3 again changed the table."

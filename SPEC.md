@@ -2,7 +2,7 @@
 
 The design of the `ingestion-learn` course: what each item teaches, what the learner reads, and how each exercise is checked. Builders work from this file. `CLAUDE.md` holds the writing and file rules.
 
-**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 131 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. The checks also pass with all outside network traffic blocked. Not tested: WSL, and the engine as a git dependency (its tag `v0.1.0` did not exist yet). The lessons, hints pages, quizzes and drawings do not exist yet.
+**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 131 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. The checks also pass with all outside network traffic blocked. The engine is installed as a git dependency (tag `v0.1.1`). Not tested: WSL.
 
 ## 1. The course in short
 
@@ -22,7 +22,7 @@ The design of the `ingestion-learn` course: what each item teaches, what the lea
 | `requests` | 2.34.2 | HTTP. It brings urllib3 2.8.1 |
 | `pytest` | 9.2.0 | the checks (the engine needs `>=8`) |
 
-`pyproject.toml`: `requires-python = ">=3.11,<3.15"`, dependencies `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.0`, `dlt[duckdb]==1.33.0`, `duckdb==2.0.1`, `requests==2.34.2`. Script: `ingestion-learn = "cli.main:app"`. Packages to include: `cli*`, `source*`. pytest `testpaths = ["tests"]`, `pythonpath = ["."]`. Commit `uv.lock`.
+`pyproject.toml`: `requires-python = ">=3.11,<3.15"`, dependencies `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1`, `dlt[duckdb]==1.33.0`, `duckdb==2.0.1`, `requests==2.34.2`, `pytest==9.2.0`. Script: `ingestion-learn = "cli.main:app"`. Packages to include: `cli*`, `source*`. pytest `testpaths = ["tests"]`, `pythonpath = ["."]`. Commit `uv.lock`.
 
 dlt does not declare support for Python 3.15, so every setup text says `uv venv --python 3.13`. (On 3.15 the packages do install and the checks pass, but nobody promises that it stays so.)
 

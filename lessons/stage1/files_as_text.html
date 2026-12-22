@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSV files are only text</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>CSV files are only text</h1>
+<p>Linh wants the bookings broken down by city and commission. The list of homestays is not in the app. Someone types it by hand into a sheet, and An gets it as a CSV file: <code>data/files/listings.csv</code>.</p>
+<h2>A CSV has no types</h2>
+<p>Look at the first lines. Run this in the course folder:</p>
+<pre><code class="language-bash">head -5 data/files/listings.csv
+</code></pre>
+<pre><code class="language-text">listing_id;name;city;district_code;commission_pct
+1;Lotus House;Hanoi;001;12.5
+2;Old Quarter Loft;Hanio;002;12,5
+3;West Lake Studio;Hanoi;003;10
+4;Train Street Room;Hanoi;002;12.5
+</code></pre>
+<ul>
+<li>The first line is the <strong>header</strong>: the column names.</li>
+<li>The <strong>separator</strong> here is <code>;</code>, not a comma. One name has a comma inside it: <code>Rose Villa, Garden View</code>.</li>
+<li>Nothing says that <code>district_code</code> is a code or that <code>commission_pct</code> is a number. It is all text.</li>
+<li>People make mistakes: <code>Hanio</code>, and <code>12,5</code> next to <code>12.5</code>.</li>
+</ul>
+<h2>What goes wrong when a tool guesses</h2>
+<p>A tool that reads a CSV must pick a type for each column, so it guesses.</p>
+<ul>
+<li>pandas reads <code>district_code</code> as a whole number, so <code>002</code> becomes <code>2</code>. A spreadsheet often does the same. The code is now wrong.</li>
+<li>In a spreadsheet, whether <code>12,5</code> is a number depends on the region set on the computer.</li>
+</ul>
+<p>DuckDB guesses more carefully. <code>DESCRIBE</code> shows the types it picked:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;DESCRIBE SELECT * FROM read_csv('data/files/listings.csv')&quot;
+</code></pre>
+<pre><code class="language-text">┌────────────────┬─────────────┬─────────┬─────────┬─────────┬─────────┐
+│  column_name   │ column_type │  null   │   key   │ default │  extra  │
+│    varchar     │   varchar   │ varchar │ varchar │ varchar │ varchar │
+├────────────────┼─────────────┼─────────┼─────────┼─────────┼─────────┤
+│ listing_id     │ BIGINT      │ YES     │ NULL    │ NULL    │ NULL    │
+│ name           │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+│ city           │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+│ district_code  │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+│ commission_pct │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+└────────────────┴─────────────┴─────────┴─────────┴─────────┴─────────┘
+</code></pre>
+<p>(If you have no <code>work/warehouse.duckdb</code> yet, the command first prints a line that says so. That is fine.)</p>
+<p>It keeps <code>002</code> as text here. It is still a guess, made from a sample of the rows. A new file next week can get different types. So do not let the tool choose.</p>
+<h2>Read every column as text</h2>
+<p><code>read_csv</code> reads a file as if it were a table. Three options control it:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT listing_id, city, district_code, commission_pct FROM read_csv('data/files/listings.csv', delim = ';', header = true, all_varchar = true) LIMIT 3&quot;
+</code></pre>
+<pre><code class="language-text">┌────────────┬─────────┬───────────────┬────────────────┐
+│ listing_id │  city   │ district_code │ commission_pct │
+│  varchar   │ varchar │    varchar    │    varchar     │
+├────────────┼─────────┼───────────────┼────────────────┤
+│ 1          │ Hanoi   │ 001           │ 12.5           │
+│ 2          │ Hanio   │ 002           │ 12,5           │
+│ 3          │ Hanoi   │ 003           │ 10             │
+└────────────┴─────────┴───────────────┴────────────────┘
+</code></pre>
+<ul>
+<li><code>delim = ';'</code> sets the separator.</li>
+<li><code>header = true</code> says the first line holds the names.</li>
+<li><code>all_varchar = true</code> loads every column as text (<code>VARCHAR</code>).</li>
+</ul>
+<p>An empty field, such as the commission of listing 12, loads as <code>NULL</code>.</p>
+<h2>Two steps: raw, then staging</h2>
+<p><img alt="The listings file with Hanio, 002 and 12,5 is copied unchanged into raw_listings. From raw_listings, stg_listings keeps 002 as text and turns 12,5 into the number 12.50." src="../../images/stage1/files_as_text/01_raw_then_staging.png" /></p>
+<ul>
+<li>The <strong>raw</strong> table, <code>raw_listings</code>, is the file as it is. Mistakes included.</li>
+<li>The <strong>staging</strong> table, <code>stg_listings</code>, is built from the raw table. This is where columns get types.</li>
+</ul>
+<p>If a type rule is wrong, you fix the SQL and build staging again. You do not need the file a second time.</p>
+<h2>CAST stops, TRY_CAST gives NULL</h2>
+<p><code>CAST</code> changes a value to another type. It stops the whole query at the first value it cannot read:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT CAST('12,5' AS DECIMAL(5,2))&quot;
+</code></pre>
+<pre><code class="language-text">Conversion Error: Could not convert string &quot;12,5&quot; to DECIMAL(5,2)
+</code></pre>
+<p>(DuckDB also prints the line of the query under this message.)</p>
+<p><code>DECIMAL(5,2)</code> is an exact number with 5 digits, 2 of them after the point.</p>
+<p><code>TRY_CAST</code> gives <code>NULL</code> for a bad value and goes on. <code>replace(text, ',', '.')</code> swaps the comma for a point first:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT TRY_CAST('12,5' AS DECIMAL(5,2)) AS comma, TRY_CAST(replace('12,5', ',', '.') AS DECIMAL(5,2)) AS point&quot;
+</code></pre>
+<pre><code class="language-text">┌──────────────┬──────────────┐
+│    comma     │    point     │
+│ decimal(5,2) │ decimal(5,2) │
+├──────────────┼──────────────┤
+│         NULL │        12.50 │
+└──────────────┴──────────────┘
+</code></pre>
+<p>Codes are different. <code>CAST('002' AS INTEGER)</code> works and gives <code>2</code>, which is wrong for a code. If you never do math with a value, keep it as text.</p>
+<h2>Count the NULLs</h2>
+<p><code>TRY_CAST</code> does not tell you that it failed. Count before and after. <code>count(column)</code> counts only the values that are not <code>NULL</code>:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SELECT count(*) AS total, count(commission_pct) AS has_text, count(TRY_CAST(commission_pct AS DECIMAL(5,2))) AS numbers FROM read_csv('data/files/listings.csv', delim = ';', header = true, all_varchar = true)&quot;
+</code></pre>
+<pre><code class="language-text">┌───────┬──────────┬─────────┐
+│ total │ has_text │ numbers │
+│ int64 │  int64   │  int64  │
+├───────┼──────────┼─────────┤
+│    12 │       11 │       7 │
+└───────┴──────────┴─────────┘
+</code></pre>
+<p>One commission was empty from the start. Four more had text that the cast could not read. Without this count, those four would vanish from Linh&rsquo;s average and nobody would know.</p>
+<h2>Your turn</h2>
+<p>Two exercises use this page. Each task is at the top of its file.</p>
+<ul>
+<li><code>exercises/stage1/load_csv_raw.py</code>: create <code>raw_listings</code>. Done means 12 rows, five text columns, values unchanged.</li>
+<li><code>exercises/stage1/type_listings.py</code>: create <code>stg_listings</code>. Done means 12 rows, the right types, and <code>NULL</code> only where there is no number.</li>
+</ul>
+<p>Write your SQL between the triple quotes, save, and press <code>v</code> to check.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Leaving out <code>all_varchar = true</code>. DuckDB then guesses types in your raw table.</li>
+<li>Fixing <code>Hanio</code> in the raw table. Raw data must match the file.</li>
+<li>Using <code>CAST</code> on a hand-typed column. One <code>n/a</code> stops the load.</li>
+<li>Removing rows that have a bad value with <code>WHERE</code>. Keep the row and leave that value <code>NULL</code>.</li>
+<li>Turning a code such as <code>088</code> into a number.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

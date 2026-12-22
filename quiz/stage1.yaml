@@ -1,0 +1,113 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Tuan asks why `raw_listings` keeps `commission_pct` as text when it should be a number. What is the best answer?"
+    options:
+      a: "Raw keeps the file as it is, so types can be redone later"
+      b: "DuckDB cannot store any number that has a decimal point in it"
+      c: "Text columns are the only ones that a later query can change"
+      d: "A CSV file marks each of its columns as text in the header"
+    answer: a
+    explanation: |
+      The raw table is a copy of the file. Types go into the staging table. If a rule is wrong, you rebuild staging from raw and nothing is lost. A CSV header holds only names, not types.
+    related_item: load_csv_raw
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A column holds `10`, `n/a` and `7`. You run a query with `TRY_CAST(column AS INTEGER)`. What happens to the `n/a` row?"
+    options:
+      a: "The query stops and shows a conversion error for that value"
+      b: "The row stays, and the value in it becomes `NULL`"
+      c: "The row is removed from the result without any message"
+      d: "The value becomes `0`, and the query goes on as normal"
+    answer: b
+    explanation: |
+      `TRY_CAST` returns `NULL` for a value it cannot read and keeps the row. `CAST` would stop the query. Count the `NULL` values afterwards, because nothing warns you.
+    related_item: type_listings
+
+  - id: stage1_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A tool loads `district_code` as a number. What happens to listing 11, whose code is `088`?"
+    options:
+      a: "The load stops with an error, as no number can start with zero"
+      b: "It stays `088`, because numbers remember their width"
+      c: "It becomes `88`, and the code no longer matches the file"
+      d: "It becomes `NULL`, because the value is not a number"
+    answer: c
+    explanation: |
+      A number has no leading zeros, so `088` becomes `88` without any error. A code that you never do math with should stay text.
+    related_item: load_csv_raw
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The sheet has `8,5` for one commission. What does `TRY_CAST(commission_pct AS DECIMAL(5, 2))` give for it?"
+    options:
+      a: "`8.50`, since the comma is read as a point"
+      b: "`85.00`, since the comma is skipped over"
+      c: "`8.00`, since the cast stops at the comma"
+      d: "`NULL`, until the comma becomes a point"
+    answer: d
+    explanation: |
+      DuckDB does not read `8,5` as a number. Swap the comma first with `replace(commission_pct, ',', '.')`, then cast.
+    related_item: type_listings
+
+  - id: stage1_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A program adds one payment at a time to the end of a file. Why is JSON Lines easier for that than a JSON array?"
+    options:
+      a: "Each line is a whole object, with no closing bracket to move"
+      b: "JSON Lines stores every value on a line with its own fixed type"
+      c: "A JSON array cannot hold an object nested inside another"
+      d: "JSON Lines files are always compressed, so they stay small"
+    answer: a
+    explanation: |
+      In JSON Lines you just write one more line. A JSON array ends with `]`, so a new object has to go before it. Both can hold nested objects.
+    related_item: load_jsonl
+
+  - id: stage1_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`method` is a STRUCT. A cash payment has no `last4` key. What does `method.last4` give for that row?"
+    options:
+      a: "An error, because the key is missing on that line"
+      b: "`NULL`, and the row is still in the result"
+      c: "An empty string, as for any missing text value"
+      d: "The `last4` of the card payment on the line above"
+    answer: b
+    explanation: |
+      DuckDB builds one STRUCT shape for the column. A key that a line does not have is `NULL` in that row.
+    related_item: load_jsonl
+
+  - id: stage1_07
+    difficulty: hard
+    type: multiple_choice
+    prompt: "An's computer is in Hanoi (UTC+7). `paid_at` is `2020-01-10T23:59:30Z`. What does `CAST(paid_at AS TIMESTAMP)` give?"
+    options:
+      a: "`2020-01-10 23:59:30`, the UTC time"
+      b: "`2020-01-10 16:59:30`, seven hours back"
+      c: "`2020-01-11 06:59:30`, the next day"
+      d: "An error, because of the letter `Z`"
+    answer: c
+    explanation: |
+      A plain cast gives the local time of the computer, here seven hours ahead of UTC, so the payment lands on the wrong day. `paid_at AT TIME ZONE 'UTC'` gives `2020-01-10 23:59:30`.
+    related_item: load_jsonl
+
+  - id: stage1_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Linh says one payment amount in the warehouse looks wrong. Three daily files were loaded. What tells An which file to open?"
+    options:
+      a: "The `loaded_at` value, which is the same for all three"
+      b: "The `payment_id`, which holds the date of the file"
+      c: "The order of the rows, which always follows the files"
+      d: "The `source_file` column, filled from `filename`"
+    answer: d
+    explanation: |
+      `filename = true` records the file for each row. `loaded_at` says when the load ran, not which file a row came from, and a table has no guaranteed row order.
+    related_item: load_many_files

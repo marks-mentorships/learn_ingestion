@@ -14,7 +14,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h1>Running twice must be safe</h1>
 <p>Every pipeline runs twice one day. A request times out and the job retries. An reruns yesterday after a bug. Linh asks for last week again, so you load old days once more. That last one is called a <strong>backfill</strong>.</p>
 <p>A load is <strong>idempotent</strong> when the second run changes nothing. Running it twice gives the same tables as running it once.</p>
-<p><img alt="The same batch of one booking, 44, loaded twice. Appending gives 2 rows and counts its 1240000 twice. Merging on id keeps 1 row." src="../../images/stage5/idempotent_loads/01_append_or_merge.png" /></p>
+<p><img alt="The 44 payments of 2020-01-11 loaded twice. Appending gives 44 rows and then 88, and the sum doubles. Merging on payment_id gives 44 and then 44." src="../../images/stage5/idempotent_loads/01_append_or_merge.png" /></p>
 <h2>Try the examples</h2>
 <p>Each example on this page is a small Python program. It uses its own database in memory, so it touches none of your files. To run one, stay in the course folder with the environment active, type <code>python - &lt;&lt;'EOF'</code>, paste the program, then type <code>EOF</code> on its own line.</p>
 <h2>What appending does</h2>
@@ -33,7 +33,7 @@ for run in (1, 2):
 run 2 (1000, 1837700000)
 </code></pre>
 <p>The second run raised no error. The revenue is now twice as large. Nothing tells Linh that the number is wrong.</p>
-<p>A <strong>key</strong> is the column that identifies one row. For a booking it is <code>id</code>. All three ways below need to know which rows are &ldquo;the same&rdquo; rows.</p>
+<p>A <strong>key</strong> is the column that identifies one row. For a booking it is <code>id</code>. Ways 1 and 2 below use the key to know which rows are &ldquo;the same&rdquo; row. Way 3 replaces a whole day instead.</p>
 <h2>Way 1: append to a log, keep the latest version</h2>
 <p>Keep appending to a <strong>raw</strong> table. Treat it as a log of every version you ever fetched. Then build a <strong>staging</strong> table with one row per booking.</p>
 <p><code>row_number()</code> is a <strong>window function</strong>: it computes a value for each row from a group of rows, without merging them. Here it numbers the versions of each booking, newest first. <code>QUALIFY</code> filters on that number.</p>
@@ -100,7 +100,7 @@ run 2 [(401, 'cancelled'), (502, 'pending')]
 </ul>
 <p>Two rules:</p>
 <ul>
-<li><strong>One row per key in the batch.</strong> With two new rows for one id, <code>MERGE</code> inserts both. If the table has a primary key, it fails with a constraint error instead. Use Way 1 on the batch first.</li>
+<li><strong>One row per key in the batch.</strong> With two new rows for one id, <code>MERGE</code> inserts both. If the table has a primary key, it fails with a constraint error instead. If the id is already in the table, there is no error, even with a primary key. <code>MERGE</code> keeps one of the two rows, and it may not be the newest. Use Way 1 on the batch first.</li>
 <li><strong>Old must not beat new.</strong> Someone can replay an old batch. The example above would then write old values over new ones. A condition can follow <code>MATCHED</code>, written <code>WHEN MATCHED AND &lt;condition&gt; THEN</code>. Compare the <code>updated_at</code> of the two rows there.</li>
 </ul>
 <h2>Way 3: delete a day, insert it again</h2>

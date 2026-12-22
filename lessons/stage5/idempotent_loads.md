@@ -4,7 +4,7 @@ Every pipeline runs twice one day. A request times out and the job retries. An r
 
 A load is **idempotent** when the second run changes nothing. Running it twice gives the same tables as running it once.
 
-![The same batch of one booking, 44, loaded twice. Appending gives 2 rows and counts its 1240000 twice. Merging on id keeps 1 row.](../../images/stage5/idempotent_loads/01_append_or_merge.png)
+![The 44 payments of 2020-01-11 loaded twice. Appending gives 44 rows and then 88, and the sum doubles. Merging on payment_id gives 44 and then 44.](../../images/stage5/idempotent_loads/01_append_or_merge.png)
 
 ## Try the examples
 
@@ -33,7 +33,7 @@ run 2 (1000, 1837700000)
 
 The second run raised no error. The revenue is now twice as large. Nothing tells Linh that the number is wrong.
 
-A **key** is the column that identifies one row. For a booking it is `id`. All three ways below need to know which rows are "the same" rows.
+A **key** is the column that identifies one row. For a booking it is `id`. Ways 1 and 2 below use the key to know which rows are "the same" row. Way 3 replaces a whole day instead.
 
 ## Way 1: append to a log, keep the latest version
 
@@ -114,7 +114,7 @@ run 2 [(401, 'cancelled'), (502, 'pending')]
 
 Two rules:
 
-- **One row per key in the batch.** With two new rows for one id, `MERGE` inserts both. If the table has a primary key, it fails with a constraint error instead. Use Way 1 on the batch first.
+- **One row per key in the batch.** With two new rows for one id, `MERGE` inserts both. If the table has a primary key, it fails with a constraint error instead. If the id is already in the table, there is no error, even with a primary key. `MERGE` keeps one of the two rows, and it may not be the newest. Use Way 1 on the batch first.
 - **Old must not beat new.** Someone can replay an old batch. The example above would then write old values over new ones. A condition can follow `MATCHED`, written `WHEN MATCHED AND <condition> THEN`. Compare the `updated_at` of the two rows there.
 
 ## Way 3: delete a day, insert it again

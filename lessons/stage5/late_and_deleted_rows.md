@@ -4,7 +4,7 @@ An incremental load asks: what changed since my watermark? It reads the **cursor
 
 ## Late rows
 
-On day 2, booking 121 was cancelled at 20:15. That copy of Tuan's app was offline. The API showed the change only on day 3. By then your watermark was already 22:20.
+On day 2, booking 121 was cancelled at 20:15. The copy of Tuan's app that saved the change was offline. The API showed the change only on day 3. By then your watermark was already 22:20.
 
 A **late row** appears after you loaded newer rows, so its `updated_at` is behind your watermark. Booking 122 is another one, changed at 20:40.
 

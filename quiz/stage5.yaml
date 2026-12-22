@@ -17,7 +17,7 @@ questions:
   - id: stage5_02
     difficulty: easy
     type: multiple_choice
-    prompt: "An appends the 500 bookings of day 1, and a retry appends them again. What happens to `sum(amount)`?"
+    prompt: "An appends the 500 bookings of day 1, and a retry appends them again. The table has no primary key. What happens to `sum(amount)`?"
     options:
       a: "It doubles, and no error is raised"
       b: "It stays the same, as DuckDB skips copies"
@@ -45,7 +45,7 @@ questions:
   - id: stage5_04
     difficulty: medium
     type: multiple_choice
-    prompt: "A raw log holds three versions of booking 401. Which query step gives the latest one?"
+    prompt: "A raw log holds several versions of many bookings. Which query step keeps the latest version of each booking?"
     options:
       a: "`GROUP BY id` with `max()` on each column"
       b: "`SELECT DISTINCT id` over the whole log table"

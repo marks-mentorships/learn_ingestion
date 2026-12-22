@@ -21,7 +21,7 @@ questions:
     options:
       a: "567, because the old rows are gone"
       b: "500, because nothing new is kept"
-      c: "1067 rows"
+      c: "1067, because both loads stay"
       d: "570, one row for each booking id"
     answer: c
     explanation: |
@@ -109,5 +109,5 @@ questions:
       d: "The value is stored as zero, and a warning is printed"
     answer: a
     explanation: |
-      `freeze` stops the whole load. Option b is the default `evolve`, and option c is what `discard_row` does.
+      `freeze` stops the whole load. The default `evolve` would create `amount__v_text`, and `discard_row` would skip only that row.
     related_item: dlt_contract

@@ -119,6 +119,14 @@ def changes(updated_at=dlt.sources.incremental(&quot;updated_at&quot;)):
 └───────┴───────────┴─────────────────────┘
 </code></pre>
 <p>dlt stores these times with a time zone. <code>AT TIME ZONE 'UTC'</code> shows them in UTC on every computer.</p>
+<h2>Your turn</h2>
+<p><code>exercises/stage7/dlt_incremental.py</code> uses this page. The task is at the top of the file. Done means:</p>
+<ul>
+<li>the first run loads 500 bookings</li>
+<li>on day 2, the first request sends <code>updated_since=2020-01-10T23:59:30Z</code></li>
+<li>the table then has 540 rows with 540 different ids, and booking 501 once</li>
+</ul>
+<p>Write your code, save, and press <code>v</code> to check.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li>Declaring <code>dlt.sources.incremental</code> and not sending <code>last_value</code> to the API.</li>

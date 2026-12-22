@@ -120,6 +120,16 @@ python -m source.warehouse --db work/dlt_incremental.duckdb "SELECT id, status, 
 
 dlt stores these times with a time zone. `AT TIME ZONE 'UTC'` shows them in UTC on every computer.
 
+## Your turn
+
+`exercises/stage7/dlt_incremental.py` uses this page. The task is at the top of the file. Done means:
+
+- the first run loads 500 bookings
+- on day 2, the first request sends `updated_since=2020-01-10T23:59:30Z`
+- the table then has 540 rows with 540 different ids, and booking 501 once
+
+Write your code, save, and press `v` to check.
+
 ## Common mistakes
 
 - Declaring `dlt.sources.incremental` and not sending `last_value` to the API.

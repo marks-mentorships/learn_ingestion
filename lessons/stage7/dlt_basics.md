@@ -6,7 +6,7 @@ An has built the pipeline by hand: pages, retries, types, upserts and state. It 
 
 **dlt** is a Python library for extract and load. You give it rows. It creates the tables and loads them.
 
-A **pipeline** is the object that does the loading. It has three settings you choose:
+A **pipeline** is the object that does the loading. You choose these settings:
 
 ```python
 import dlt
@@ -134,6 +134,13 @@ Use one database file per pipeline here. Two pipelines that write `raw.bookings`
 - Pointing two pipelines at the same database file.
 - Forgetting that nested lists live in a child table. Count `bookings__extras` separately.
 
-Two exercises use this page: `first_pipeline` and `dlt_merge`.
+## Your turn
+
+Two exercises use this page. Each task is at the top of its file.
+
+- `exercises/stage7/first_pipeline.py`: load bookings with a new pipeline. Done means 500 rows in `raw.bookings` and 420 in `raw.bookings__extras` for day 1. A later run with day 3 leaves 567 bookings.
+- `exercises/stage7/dlt_merge.py`: upsert a batch of changes. Done means 540 rows after day 1 and the day 2 changes, with booking 401 `cancelled`. The same changes again still give 540.
+
+Write your code, save, and press `v` to check.
 
 Press `n` and do the exercise.

@@ -145,6 +145,13 @@ Done. Packages aborted, local state and schemas restored to the point before the
 - Running again after a stopped load without `abort-packages`.
 - Leaving out `auth`. The API answers `401`.
 
-Two exercises use this page: `rest_api_bookings` and `dlt_contract`.
+## Your turn
+
+Two exercises use this page. Each task is at the top of its file.
+
+- `exercises/stage7/rest_api_bookings.py`: finish the config. Done means 500 rows from 5 requests, then 540 rows after a day 2 run that asks only for changes.
+- `exercises/stage7/dlt_contract.py`: set the contract. Done means booking 571 loads with `channel` = `app`, and booking 577 stops the load.
+
+Write your code, save, and press `v` to check.
 
 Press `n` and do the exercise.

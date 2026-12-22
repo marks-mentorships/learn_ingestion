@@ -61,7 +61,13 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:8765/bookings?per_pag
 
 Request 4 failed and request 5 worked. Nothing changed in the command.
 
-With `-i` instead of `-s -o /dev/null -w ...`, curl shows the headers too. This is the seventh answer. Your `Date` and `Server` lines will differ.
+`curl -i` shows the headers too. To see the headers of a 429, stop the API with **Ctrl + C** and start it again. Run the status line six times. Then run this once:
+
+```bash
+curl -i "http://127.0.0.1:8765/bookings?per_page=1"
+```
+
+The answer starts like this. Your `Date` and `Server` lines will differ.
 
 ```
 HTTP/1.1 429 Too Many Requests

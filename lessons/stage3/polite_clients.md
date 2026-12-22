@@ -50,7 +50,7 @@ get_json(url, sleep=waits.append)
 
 ## The result
 
-Here is what `get_with_retry` does when you finish it. Start a fresh `python -m source.api --flaky` in one tab. Run this in another:
+Here is what `get_with_retry` does. After you finish that exercise, start a fresh `python -m source.api --flaky` in one tab. Then run this in another:
 
 ```bash
 python -m exercises.stage3.get_with_retry
@@ -98,7 +98,7 @@ Note the difference: `max_attempts=5` in your loop means 5 requests. `total=5` m
 
 With `backoff_factor=0.5` the waits after failures in a row are 0, 1, 2, 4 and 8 seconds. The first retry goes at once. If the answer has a `Retry-After` header, the session waits that long instead.
 
-Run it against a fresh `--flaky` API:
+After you finish `session_retry`, start a fresh `python -m source.api --flaky` and run:
 
 ```bash
 python -m exercises.stage3.session_retry

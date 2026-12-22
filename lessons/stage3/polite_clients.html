@@ -45,7 +45,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 get_json(url, sleep=waits.append)
 </code></pre>
 <h2>The result</h2>
-<p>Here is what <code>get_with_retry</code> does when you finish it. Start a fresh <code>python -m source.api --flaky</code> in one tab. Run this in another:</p>
+<p>Here is what <code>get_with_retry</code> does. After you finish that exercise, start a fresh <code>python -m source.api --flaky</code> in one tab. Then run this in another:</p>
 <pre><code class="language-bash">python -m exercises.stage3.get_with_retry
 </code></pre>
 <pre><code>page 1 ok, 50 rows
@@ -137,7 +137,7 @@ page 10 ok, 50 rows
 </table>
 <p>Note the difference: <code>max_attempts=5</code> in your loop means 5 requests. <code>total=5</code> means 6.</p>
 <p>With <code>backoff_factor=0.5</code> the waits after failures in a row are 0, 1, 2, 4 and 8 seconds. The first retry goes at once. If the answer has a <code>Retry-After</code> header, the session waits that long instead.</p>
-<p>Run it against a fresh <code>--flaky</code> API:</p>
+<p>After you finish <code>session_retry</code>, start a fresh <code>python -m source.api --flaky</code> and run:</p>
 <pre><code class="language-bash">python -m exercises.stage3.session_retry
 </code></pre>
 <pre><code>page 1 200

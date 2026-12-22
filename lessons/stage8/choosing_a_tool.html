@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Write it, or use a tool</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Write it, or use a tool</h1>
+<p>You have written a pipeline by hand, and again with dlt. At work, the first question is which way to go.</p>
+<h2>Four options</h2>
+<p><img alt="A scale from more control and more work to less work and more cost: your own script, a library such as dlt, a platform you host such as Airbyte, and a paid service such as Fivetran." src="../../images/stage8/choosing_a_tool/01_control_and_cost.png" /></p>
+<p>A <strong>connector</strong> is ready code that reads one kind of source.</p>
+<ul>
+<li><strong>Your own script.</strong> You control every line. You also repair every line.</li>
+<li><strong>A library</strong> such as dlt. You still write Python and run it yourself. It handles much of the loading, state and schema work.</li>
+<li><strong>A platform you host</strong>, such as Airbyte. It has many connectors and a screen to set them up. You run the servers.</li>
+<li><strong>A paid service</strong> such as Fivetran. The company runs the connectors. You pay for it.</li>
+</ul>
+<h2>Questions that decide</h2>
+<ul>
+<li>Is there a connector for this source?</li>
+<li>How many sources do you have?</li>
+<li>Who repairs it when it fails at night?</li>
+<li>What does it cost, in money and in hours?</li>
+<li>How unusual is the API? Odd paging or odd rules often need your own code.</li>
+</ul>
+<h2>What stays your job</h2>
+<p>No tool knows your data. With every option you still decide:</p>
+<ul>
+<li>which column is the <strong>key</strong></li>
+<li>which column is the <strong>cursor field</strong></li>
+<li>what happens to <strong>deleted</strong> rows</li>
+<li>what to do on <strong>schema drift</strong></li>
+<li>which <strong>checks</strong> run after a load</li>
+</ul>
+<h2>Three short cases</h2>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>A good choice</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One partner sends a sheet every month</td>
+<td>your own script</td>
+<td>One small file. A platform is more to run than the problem.</td>
+</tr>
+<tr>
+<td>The booking API of this course</td>
+<td>dlt, or your own script</td>
+<td>It is your company&rsquo;s own API. You built both ways.</td>
+</tr>
+<tr>
+<td>Twelve well-known SaaS tools and one analyst</td>
+<td>a paid service</td>
+<td>Nobody has time to write and repair twelve connectors.</td>
+</tr>
+</tbody>
+</table>
+<h2>Say it in an interview</h2>
+<p>Learn these seven words with a booking for each:</p>
+<ul>
+<li><strong>cursor</strong>: <code>updated_at</code> shows that booking 401 changed. The API also has a page cursor, <code>next_cursor</code>, which is a different thing.</li>
+<li><strong>watermark</strong>: the newest <code>updated_at</code> loaded. Booking 501 shares its time with another, so a tie at the watermark matters.</li>
+<li><strong>state</strong>: the saved watermark. It lives in the warehouse and moves in the same transaction as the rows.</li>
+<li><strong>idempotent</strong>: run day 3 twice and booking 44 is still one row.</li>
+<li><strong>late data</strong>: bookings 121 and 122 arrive with a time before the watermark.</li>
+<li><strong>schema drift</strong>: booking 571 arrives with <code>night_count</code> and <code>channel</code>.</li>
+<li><strong>backfill</strong>: load old days again in windows, such as the 500 bookings of day 1.</li>
+</ul>
+<h2>An extra: day 4</h2>
+<p>Day 4 changes the shape of the data. Start the API with <code>python -m source.api --day 4</code> and run your final pipeline after days 1 to 3. It stops:</p>
+<pre><code>_duckdb.ConversionException: Conversion Error: Could not convert string 'n/a' to INT64
+</code></pre>
+<p>The transaction is rolled back, so the table and the watermark are as before. The exit code is 1.</p>
+<p>To get past it, you need two changes before the upsert. First, set bad rows aside with your <code>split_rows</code> from stage 6. Second, handle the renamed field:</p>
+<pre><code class="language-python">from exercises.stage6.quarantine_rows import split_rows
+
+rows, bad = split_rows(rows)
+for item in bad:
+    print(&quot;quarantined&quot;, item[&quot;row&quot;][&quot;id&quot;], item[&quot;reason&quot;])
+rows = [{**r, &quot;nights&quot;: r.get(&quot;nights&quot;, r.get(&quot;night_count&quot;))} for r in rows]
+</code></pre>
+<p>Put the import at the top of the file and the rest right after <code>fetch_bookings</code>. Then run it again:</p>
+<pre><code>quarantined 577 amount is not a number: 'n/a'
+quarantined 583 listing_id is empty
+quarantined 588 amount is not a number: 'n/a'
+{'fetched': 24, 'total': 587, 'deleted': 3}
+</code></pre>
+<p>Without the second change there is no error, but every new booking gets an empty <code>nights</code>. That is why drift needs a check. The new <code>channel</code> field is still not stored. Printed rows are also gone once the lookback passes them, so a real pipeline writes them to a quarantine table.</p>
+<h2>Where to go next</h2>
+<p>The next course is data modeling. It starts from raw tables like the ones you can now build, and shapes them for analysis.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Picking a tool before you know the source.</li>
+<li>Thinking a tool takes away the need for checks.</li>
+<li>Forgetting the cost of running a platform yourself.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

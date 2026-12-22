@@ -1,0 +1,113 @@
+topic: stage8
+questions:
+  - id: stage8_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An's run ends with exit code 0, but Linh sees half as many bookings as usual. What would have caught this?"
+    options:
+      a: "A row count check"
+      b: "A higher retry limit"
+      c: "A longer request timeout"
+      d: "A second scheduler"
+    answer: a
+    explanation: |
+      A run can finish without an error and still load too little. Comparing the row count with the source shows it.
+    related_item: load_checks
+
+  - id: stage8_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The newest `updated_at` in the table is 3 days old. No run has failed. Which check reports this?"
+    options:
+      a: "`unique_id`"
+      b: "`fresh`"
+      c: "`listing_id_filled`"
+      d: "No check can see it"
+    answer: b
+    explanation: |
+      Freshness is the age of the newest row. A run that loads nothing raises no error, so only this check sees it.
+    related_item: load_checks
+
+  - id: stage8_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The source has 567 bookings. The warehouse table has 570 rows, and 3 have `is_deleted` set to true. How should the row count check count?"
+    options:
+      a: "All 570 rows, since none were removed"
+      b: "Only the 3 marked rows"
+      c: "The 567 rows that are not marked"
+      d: "Only rows loaded by the last run"
+    answer: c
+    explanation: |
+      Deleted bookings stay in the table with a mark, but the source no longer has them. Count the rows that are not marked.
+    related_item: load_checks
+
+  - id: stage8_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An fixed a bug that wrote wrong amounts for two weeks. She loads those two weeks again. What is this called?"
+    options:
+      a: "A lookback"
+      b: "A quarantine"
+      c: "A schema drift"
+      d: "A backfill"
+    answer: d
+    explanation: |
+      A backfill loads an old period again. A lookback is the small step back that every incremental run takes.
+    related_item: backfill_windows
+
+  - id: stage8_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Windows are half-open. One ends at `2020-01-03T00:00:00Z` and the next starts there. Where is a booking updated at exactly that time?"
+    options:
+      a: "The later window"
+      b: "The earlier window"
+      c: "Both windows"
+      d: "Neither window"
+    answer: a
+    explanation: |
+      The start is included and the end is not. So the booking belongs to the window that starts at that time, and to no other.
+    related_item: backfill_windows
+
+  - id: stage8_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The script wraps the whole run in `try`, prints the error and carries on to the end. Airflow runs it and the API is down. What does Airflow show?"
+    options:
+      a: "A failed task"
+      b: "A successful task"
+      c: "A task that never ends"
+      d: "A skipped task"
+    answer: b
+    explanation: |
+      The error was caught, so the script exits with 0. The scheduler only learns of a failure from the exit code.
+    related_item: final_pipeline
+
+  - id: stage8_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which order does the final pipeline follow?"
+    options:
+      a: "Save the watermark, fetch, upsert"
+      b: "Fetch ids, fetch changes, save state"
+      c: "Read, fetch, one transaction"
+      d: "Upsert, read state, fetch"
+    answer: c
+    explanation: |
+      It reads the watermark first, fetches changes and then ids, and writes rows, delete marks and the new watermark together.
+    related_item: final_pipeline
+
+  - id: stage8_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "One analyst must load twelve well-known SaaS tools and has no time to repair code. Which choice fits best?"
+    options:
+      a: "Twelve scripts by hand"
+      b: "One large script"
+      c: "A new library of their own"
+      d: "A paid connector service"
+    answer: d
+    explanation: |
+      Ready connectors exist for well-known tools, and the service repairs them. The analyst still chooses keys and checks.
+    related_item: final_pipeline

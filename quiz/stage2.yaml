@@ -1,0 +1,113 @@
+topic: stage2_extract_from_an_api
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You call `requests.get(url, params={\"page\": 3, \"per_page\": 10}, timeout=10)`. Where do `page` and `per_page` go?"
+    options:
+      a: "In the address, after a `?`, joined with `&`"
+      b: "In the headers of the request, one header for each value"
+      c: "In the body of the answer, next to the data list"
+      d: "In environment variables that the server reads later"
+    answer: a
+    explanation: |
+      `params=` builds the query part of the address: `?page=3&per_page=10`. Headers are set with `headers=`.
+    related_item: get_one_page
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The API accepts your connection and then never answers. Your `requests.get` call has no `timeout=`. What happens?"
+    options:
+      a: "requests gives up after its default of 10 seconds"
+      b: "The call can wait forever, and the run hangs"
+      c: "requests returns an empty answer with status 200"
+      d: "The call is sent again until the server replies"
+    answer: b
+    explanation: |
+      requests has no timeout of its own. With `timeout=10` the call raises an error after 10 silent seconds.
+    related_item: get_one_page
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The API answers 500. Your code calls `response.raise_for_status()`. What happens?"
+    options:
+      a: "It sends the request again and returns the new answer"
+      b: "It returns `False`, and your code continues on the next line"
+      c: "It raises `requests.HTTPError`"
+      d: "It replaces the body with an empty list"
+    answer: c
+    explanation: |
+      `raise_for_status()` raises for 4xx and 5xx codes and does nothing for 200. It never retries.
+    related_item: get_one_page
+
+  - id: stage2_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An gets a real API key from Tuan. Where should it go?"
+    options:
+      a: "In a variable at the top of the pipeline file, so it is easy to find"
+      b: "In a comment in the code, so the next person can use it"
+      c: "In the address, so it shows up in every server log"
+      d: "In an environment variable that the code reads"
+    answer: d
+    explanation: |
+      A key in code goes into git and stays in its history. Read it from the environment and send it in the `Authorization` header.
+    related_item: api_key
+
+  - id: stage2_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You have 500 bookings and ask for 50 per page. When should a page-number loop stop?"
+    options:
+      a: "After the page where `page` reaches `total_pages`"
+      b: "As soon as a page holds fewer than 50 bookings"
+      c: "After page 1, because `total` already shows the count"
+      d: "When the API answers with 401 for the next page"
+    answer: a
+    explanation: |
+      `total_pages` says how many pages exist. A "page is not full" rule finds no short page here, because 500 is an exact multiple of 50.
+    related_item: page_numbers
+
+  - id: stage2_06
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Pages are newest first. You read page 1, then one new booking arrives, then you read page 2. What do you get?"
+    options:
+      a: "The new booking, at the very top of page 2"
+      b: "The last booking of page 1 a second time"
+      c: "An error, because the total changed"
+      d: "Page 2 exactly as it would have been"
+    answer: b
+    explanation: |
+      The new row pushes every row back one place, so the last row of page 1 becomes the first row of page 2. The new booking sits on page 1, which you already read.
+    related_item: page_numbers
+
+  - id: stage2_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An answer holds `next_cursor`. What should your code do with it?"
+    options:
+      a: "Add 1 to it and send it as the next page number"
+      b: "Decode it and build your own cursor from the last id"
+      c: "Send it back unchanged to get what comes next"
+      d: "Save it as the API key for the next request"
+    answer: c
+    explanation: |
+      A page cursor is a bookmark the API made. Send it back as it is. When it is `None`, you are on the last page.
+    related_item: cursor_pages
+
+  - id: stage2_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`land_rows` writes to `bookings.jsonl.tmp` and renames at the end. The API fails after 10 rows. What is in `bookings.jsonl`?"
+    options:
+      a: "The 10 rows that arrived before the API failed"
+      b: "An empty file, because the run did not finish"
+      c: "The old rows with the 10 new rows added after them"
+      d: "Whatever was there before the run"
+    answer: d
+    explanation: |
+      The final file is touched only by the rename, and the run never got there. The half-written rows are in the `.tmp` file.
+    related_item: land_raw

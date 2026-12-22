@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Requests, answers and status codes</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Requests, answers and status codes</h1>
+<p>In stage 0 you asked the booking API with <code>curl</code>. Now An asks it from Python. A pipeline has to notice a bad answer without you watching.</p>
+<h2>A request and an answer</h2>
+<p><img alt="An sends GET /v2/bookings?limit=1 with an Authorization header to the booking API. The answer comes back as 200 OK, circled, followed by a data list." src="../../images/stage2/http_requests/01_request_and_answer.png" /></p>
+<p>A <strong>request</strong> has four parts:</p>
+<ul>
+<li><strong>Method:</strong> what you want to do. <code>GET</code> means &ldquo;give me&rdquo;.</li>
+<li><strong>Address:</strong> <code>http://127.0.0.1:8765/v2/bookings</code>.</li>
+<li><strong>Query parameters:</strong> options after the <code>?</code>, such as <code>limit=1</code>. <code>&amp;</code> separates two of them.</li>
+<li><strong>Headers:</strong> extra lines about the request, such as who is asking.</li>
+</ul>
+<p>An <strong>answer</strong> has three parts: a <strong>status code</strong> (a number that says how it went), headers, and a <strong>body</strong> (here, JSON).</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>it worked</td>
+</tr>
+<tr>
+<td>400</td>
+<td>your request is wrong, for example <code>page=0</code></td>
+</tr>
+<tr>
+<td>401</td>
+<td>the key is missing or wrong</td>
+</tr>
+<tr>
+<td>404</td>
+<td>there is nothing at this path</td>
+</tr>
+<tr>
+<td>429</td>
+<td>you ask too often, so slow down</td>
+</tr>
+<tr>
+<td>500</td>
+<td>the server broke</td>
+</tr>
+<tr>
+<td>503</td>
+<td>the server cannot answer right now</td>
+</tr>
+</tbody>
+</table>
+<p>Codes that start with 4 mean the problem is in the request. Codes that start with 5 mean the problem is on the server.</p>
+<h2>Try it</h2>
+<p>Start the API in one terminal and leave it running.</p>
+<pre><code class="language-bash">python -m source.api
+</code></pre>
+<p>In another terminal, ask a <code>/v2</code> path without a key. <code>-i</code> prints the status line and the headers.</p>
+<pre><code class="language-bash">curl -i http://127.0.0.1:8765/v2/bookings
+</code></pre>
+<pre><code class="language-text">HTTP/1.1 401 Unauthorized
+Server: BaseHTTP/0.6 Python/3.14.7
+Date: Tue, 22 Dec 2026 13:20:26 GMT
+Content-Type: application/json
+Content-Length: 37
+
+{&quot;error&quot;: &quot;missing or wrong API key&quot;}
+</code></pre>
+<p>Now send the key with <code>-H</code>, which adds a header. Keep the quotes around the address. Without them, the shell reads <code>?</code> and <code>&amp;</code> as its own symbols.</p>
+<pre><code class="language-bash">curl -i -H &quot;Authorization: Bearer learn-key&quot; &quot;http://127.0.0.1:8765/v2/bookings?limit=1&quot;
+</code></pre>
+<p>The status line is now <code>HTTP/1.1 200 OK</code>. The body holds one booking in <code>data</code>, and a <code>next_cursor</code> that you will meet in the next lesson. Your <code>Server</code> and <code>Date</code> lines will differ.</p>
+<h2>The same from Python</h2>
+<p><strong>requests</strong> is a Python library for HTTP. Save this as <code>try_request.py</code> and run <code>python try_request.py</code>.</p>
+<pre><code class="language-python">import requests
+
+response = requests.get(&quot;http://127.0.0.1:8765/bookings&quot;, params={&quot;page&quot;: 1, &quot;per_page&quot;: 2}, timeout=10)
+print(response.url)
+print(response.status_code)
+body = response.json()
+print(body[&quot;total&quot;], body[&quot;total_pages&quot;], [row[&quot;id&quot;] for row in body[&quot;data&quot;]])
+</code></pre>
+<pre><code class="language-text">http://127.0.0.1:8765/bookings?page=1&amp;per_page=2
+200
+500 250 [500, 499]
+</code></pre>
+<ul>
+<li><code>params=</code> builds the <code>?page=1&amp;per_page=2</code> part for you.</li>
+<li><code>timeout=10</code> gives up when the server is silent for 10 seconds. requests has no timeout of its own, so without it your pipeline can wait forever. It is not a limit on the total time of a download.</li>
+<li><code>response.status_code</code> is the number from the table.</li>
+<li><code>response.json()</code> turns the body into Python dicts and lists. The bookings are under <code>data</code>.</li>
+</ul>
+<p>The <code>/bookings</code> path needs no key. The <code>/v2</code> paths do.</p>
+<h2>A bad answer does not stop your code</h2>
+<p>requests does <strong>not</strong> raise an error on 401 or 500. It hands you the answer, and your code goes on.</p>
+<pre><code class="language-python">response = requests.get(&quot;http://127.0.0.1:8765/v2/bookings&quot;, timeout=10)
+print(response.status_code, response.json())
+print(response.json().get(&quot;data&quot;, []))
+</code></pre>
+<pre><code class="language-text">401 {'error': 'missing or wrong API key'}
+[]
+</code></pre>
+<p>The last line looks like &ldquo;there are no bookings&rdquo;. It really means &ldquo;you were not let in&rdquo;. Call <code>raise_for_status()</code> before you read the body. It raises <code>requests.HTTPError</code> for every 4xx and 5xx code.</p>
+<pre><code class="language-python">response.raise_for_status()
+</code></pre>
+<pre><code class="language-text">requests.exceptions.HTTPError: 401 Client Error: Unauthorized for url: http://127.0.0.1:8765/v2/bookings
+</code></pre>
+<h2>Keys</h2>
+<p>An <strong>API key</strong> is a password for a program. Send it in the <code>Authorization</code> header. The booking API wants the word <code>Bearer</code>, a space, then the key.</p>
+<p>Do not write a real key in your code. Code goes into git, and git remembers it. Put the key in an <strong>environment variable</strong>: a named value that your terminal hands to the programs it starts.</p>
+<pre><code class="language-bash">export BOOKINGS_API_KEY=learn-key
+</code></pre>
+<p><code>export</code> lasts only in that terminal window. A new window needs it again. <code>learn-key</code> is a practice key, so you will also see it written out in this course.</p>
+<p>In Python, <code>os.environ</code> holds the variables. <code>get</code> returns <code>None</code> when a variable is missing, so you can say what is wrong. With requests, <code>headers=</code> takes a dict.</p>
+<pre><code class="language-python">import os
+
+token = os.environ.get(&quot;MY_TOKEN&quot;)
+if token is None:
+    print(&quot;MY_TOKEN is not set&quot;)
+requests.get(address, headers={&quot;Some-Header&quot;: f&quot;value {token}&quot;}, timeout=10)
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li>No <code>timeout=</code>. The run hangs and nobody knows why.</li>
+<li>No <code>raise_for_status()</code>. A refused request looks like an empty source.</li>
+<li>Returning the whole body when you want the list under <code>data</code>.</li>
+<li>Writing the key in the file.</li>
+<li>Running <code>export</code> in one terminal and your script in another.</li>
+<li>Forgetting to start the API. requests then raises <code>ConnectionError</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

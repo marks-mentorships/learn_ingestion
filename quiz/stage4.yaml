@@ -62,7 +62,7 @@ questions:
     prompt: "`incremental_load` runs for the first time on an empty warehouse. What happens?"
     options:
       a: "It stops with an error because there is no state"
-      b: "There is no cursor, so it fetches every booking"
+      b: "There is no watermark, so it fetches every booking"
       c: "It fetches only the bookings changed today"
       d: "It saves today's date as the state and fetches nothing"
     answer: b

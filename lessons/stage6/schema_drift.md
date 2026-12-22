@@ -147,6 +147,7 @@ EOF
 
 - The double quotes around `"channel"` let a column name hold a space, such as `"guest note"`.
 - A field name comes from the source, so treat it with care. Quotes are enough for this course. They do not protect against a name that itself holds a quote.
+- Adding a column that is already there fails. `ADD COLUMN IF NOT EXISTS` skips it instead, so it is safe to run again.
 - A column needs a type. In the exercise you pick it from the Python value: `int` becomes `BIGINT`, `str` becomes `VARCHAR`.
 - `contact` and `extras` are nested, so they have no simple type. The exercise check leaves them out of the row it gives you.
 

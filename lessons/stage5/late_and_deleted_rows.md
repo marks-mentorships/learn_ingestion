@@ -33,6 +33,29 @@ Without a lookback you get 46 rows. Booking 121 stays `paid` in your warehouse. 
 
 The extra rows are ones you already have. The merge makes that harmless.
 
+## Calculate with a time
+
+A watermark is text, and Python cannot add hours to text or take them away. Turn it into a `datetime`, calculate, and turn it back. This example moves a time 45 minutes forward:
+
+```python
+from datetime import datetime, timedelta
+
+FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+moment = datetime.strptime("2020-01-31T23:30:00Z", FORMAT)
+print(moment)
+print((moment + timedelta(minutes=45)).strftime(FORMAT))
+```
+
+```
+2020-01-31 23:30:00
+2020-02-01T00:15:00Z
+```
+
+- `FORMAT` describes the text: `%Y` is the year, `%m` the month, `%d` the day, `%H:%M:%S` the time. `T` and `Z` stand for themselves.
+- `datetime.strptime(text, FORMAT)` reads text into a `datetime`.
+- `timedelta(minutes=45)` is a length of time. `hours=` and `days=` work too. Add it with `+` and subtract it with `-`.
+- `.strftime(FORMAT)` writes the `datetime` as text again.
+
 ## How long
 
 Look at how late rows really are in your data. Here, 2 hours would start at 20:20 and catch 122 but miss 121. A longer window costs more rows to fetch and merge. With a safe merge, it never makes the result wrong. A row later than the window is still missed.

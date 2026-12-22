@@ -616,14 +616,14 @@ def upsert_bookings(conn, table: str, rows) -> None:
 
 
 def read_state(conn, stream: str) -> str | None:
-    """The saved cursor for `stream`, or None before the first load."""
+    """The saved watermark of `stream`, or None before the first load."""
     conn.execute("CREATE TABLE IF NOT EXISTS _ingest_state (stream VARCHAR PRIMARY KEY, cursor_value VARCHAR NOT NULL)")
     row = conn.execute("SELECT cursor_value FROM _ingest_state WHERE stream = ?", [stream]).fetchone()
     return row[0] if row else None
 
 
 def write_state(conn, stream: str, cursor_value: str) -> None:
-    """Save the cursor for `stream`, replacing the old one."""
+    """Save the watermark of `stream`, replacing the old one."""
     conn.execute("CREATE TABLE IF NOT EXISTS _ingest_state (stream VARCHAR PRIMARY KEY, cursor_value VARCHAR NOT NULL)")
     conn.execute("INSERT OR REPLACE INTO _ingest_state VALUES (?, ?)", [stream, cursor_value])
 
@@ -2694,11 +2694,11 @@ Lesson page: `cursors_and_state`.
 """Exercise: load only what changed.
 
 TASK: write incremental_load(conn, base_url).
-- Read the saved cursor of the stream "bookings".
-- Fetch the bookings that changed since then. On the first run the cursor is None: fetch all.
+- Read the saved watermark of the stream "bookings".
+- Fetch the bookings that changed since then. On the first run the watermark is None: fetch all.
 - Append the rows to the table raw_bookings_log. Create it if it is missing.
-- Save the largest updated_at of these rows as the new cursor, after the insert.
-  If no rows came back, leave the cursor alone.
+- Save the largest updated_at of these rows as the new watermark, after the insert.
+  If no rows came back, leave the watermark alone.
 - Return how many rows you fetched.
 
 Finished helpers (open source/client.py and source/warehouse.py to read them):
@@ -2739,7 +2739,7 @@ def incremental_load(conn, base_url: str) -> int:
     return len(rows)
 ```
 
-**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; after day 2, a run with nothing new fetches 1 row, the one on the watermark (a rerun on day 1 fetches 3, the ties). The log holds 568 rows after day 2. A failed insert (day 4) and an empty answer leave the cursor alone. **Scaffold fails:** `NotImplementedError`. Adding a second to the cursor loses 501.
+**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; after day 2, a run with nothing new fetches 1 row, the one on the watermark (a rerun on day 1 fetches 3, the ties). The log holds 568 rows after day 2. A failed insert (day 4) and an empty answer leave the watermark alone. **Scaffold fails:** `NotImplementedError`. Adding a second to the watermark loses 501.
 
 **Check.**
 
@@ -2765,7 +2765,7 @@ def test_second_run_takes_only_changes(api, conn):
     before = len(server.requests)
     server.set_day(2)
     fetched = call(module.incremental_load, conn, server.url)
-    assert server.requests[before]["params"].get("updated_since") == "2020-01-10T23:59:30Z", "Pass the saved cursor as since."
+    assert server.requests[before]["params"].get("updated_since") == "2020-01-10T23:59:30Z", "Pass the saved watermark as since."
     assert fetched == 68, f"The second run fetched {fetched} rows, expected 68."
 
 
@@ -2775,7 +2775,7 @@ def test_row_with_the_same_second_is_not_lost(api, conn):
     server.set_day(2)
     call(module.incremental_load, conn, server.url)
     n = conn.execute("SELECT count(*) FROM raw_bookings_log WHERE id = 501").fetchone()[0]
-    assert n == 1, "Booking 501 is missing. It has the same updated_at as the saved cursor. Do not add a second to it."
+    assert n == 1, "Booking 501 is missing. It has the same updated_at as the saved watermark. Do not add a second to it."
     total = conn.execute("SELECT count(*) FROM raw_bookings_log").fetchone()[0]
     assert total == 568, f"The log has {total} rows, expected 500 + 68. Append to it, and never empty it."
 
@@ -2783,17 +2783,17 @@ def test_row_with_the_same_second_is_not_lost(api, conn):
 def test_run_with_nothing_new(api, conn):
     server = api(day=2)
     call(module.incremental_load, conn, server.url)
-    assert call(module.incremental_load, conn, server.url) == 1, "Nothing changed, so only the row at the cursor comes back."
+    assert call(module.incremental_load, conn, server.url) == 1, "Nothing changed, so only the row on the watermark comes back."
 
 
-def test_failed_insert_does_not_move_the_cursor(api, conn):
+def test_failed_insert_does_not_move_the_watermark(api, conn):
     server = api()
     call(module.incremental_load, conn, server.url)
     server.set_day(4)  # two amounts are "n/a", so the insert fails
     with pytest.raises(duckdb.Error):
         call(module.incremental_load, conn, server.url)
         pytest.fail("The insert failed, but your function hid the error. Let it go up.")
-    assert read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "The insert failed, but the cursor moved. Save the state after the insert."
+    assert read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "The insert failed, but the watermark moved. Save the state after the insert."
 
 
 def test_no_rows_at_all(api, conn):
@@ -2806,7 +2806,7 @@ def test_no_rows_at_all(api, conn):
     except (TypeError, ValueError, IndexError):
         failed = True
     assert not failed, "No rows came back and your code failed. Take the largest updated_at only if there are rows."
-    assert got == 0 and read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "No rows came back: return 0 and leave the cursor alone."
+    assert got == 0 and read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "No rows came back: return 0 and leave the watermark alone."
 ```
 
 **Hints.**
@@ -3268,7 +3268,7 @@ def test_rows_fail_so_state_is_undone(conn):
 
 **Goal.** The learner knows the two blind spots of an incremental load and a fix for each.
 
-**Outline.** (1) Late rows: booking 121 changed at 20:15 on day 2, but its copy of the app was offline, and the API showed it on day 3. Your watermark was already 22:20. (2) Lookback: ask from a few hours before the watermark. Rows come twice, and the merge makes that harmless. (3) How long: look at how late rows really are. Longer costs more rows, never correctness. (4) Deleted rows: a row that is gone has no `updated_at`. Compare the ids. A Python list goes into DuckDB as one parameter: `SELECT unnest(?::BIGINT[])`. (5) Mark, do not delete: `is_deleted` keeps the history. (6) An empty id list means a broken extract, not an empty business. (7) Many teams also do a full load once a week, which repairs everything.
+**Outline.** (1) Late rows: booking 121 changed at 20:15 on day 2, but its copy of the app was offline, and the API showed it on day 3. Your watermark was already 22:20. (2) Lookback: ask from a few hours before the watermark. Rows come twice, and the merge makes that harmless. Show `strptime`, `timedelta` and `strftime` on another example. (3) How long: look at how late rows really are. Longer costs more rows, never correctness. (4) Deleted rows: a row that is gone has no `updated_at`. Compare the ids. A Python list goes into DuckDB as one parameter: `SELECT unnest(?::BIGINT[])`. (5) Mark, do not delete: `is_deleted` keeps the history. (6) An empty id list means a broken extract, not an empty business. (7) Many teams also do a full load once a week, which repairs everything.
 
 **Diagram.** A time line with the watermark at 22:20 and bookings 121 (20:15) and 122 (20:40) appearing on day 3 behind it. A violet band from 19:20 to 22:20 labelled "lookback, 3 hours".
 
@@ -4690,6 +4690,7 @@ TASK: write run(base_url, db_path, sleep). It must be safe to run again at any t
 2. Go back 3 hours from the saved watermark. First run: no watermark, fetch everything.
 3. Fetch the changed bookings first, then the list of ids. Pass sleep=sleep to both.
    (The other way round, a booking made in between would look deleted.)
+   If the list of ids is empty, the extract is broken: raise ValueError and change no booking.
 4. In one transaction:
    - upsert the rows into the table bookings
    - add the column is_deleted if it is missing, and set it: true for every booking
@@ -4756,7 +4757,7 @@ def run(base_url: str, db_path: str, sleep=time.sleep) -> dict:
         conn.close()
 ```
 
-**Pass.** The checker runs days 1, 2 and 3 against an API that fails twice. Totals are 500, 540 and 570 and day 3 reports 3 deleted; the two failures caused waits of 1 and 2 seconds through `sleep`; the rows that are not deleted equal the source on day 3, including the late bookings 121 and 122; the second run sends `updated_since` and fetches fewer than 100 rows; running day 3 again changes nothing. The ids are fetched last. When saving the watermark fails, the rows of that run are gone again and the database is closed. **Scaffold fails:** `NotImplementedError`. A lookback of 2 hours misses 121.
+**Pass.** The checker runs days 1, 2 and 3 against an API that fails twice. Totals are 500, 540 and 570 and day 3 reports 3 deleted; the two failures caused waits of 1 and 2 seconds through `sleep`; the rows that are not deleted equal the source on day 3, including the late bookings 121 and 122; the second run sends `updated_since` and fetches fewer than 100 rows; running day 3 again changes nothing. The ids are fetched last. When saving the watermark fails, the rows of that run are gone again and the database is closed. When the API sends an empty id list, `run` raises `ValueError` and the table stays as it was. **Scaffold fails:** `NotImplementedError`. A lookback of 2 hours misses 121.
 
 **Check.**
 
@@ -4765,7 +4766,7 @@ import duckdb
 import pytest
 
 from source import warehouse
-from source.api import load_day
+from source.api import Handler, load_day
 from checks.conftest import call, load_exercise
 
 module = load_exercise("stage8.final_pipeline")
@@ -4847,6 +4848,24 @@ def test_failed_run_saves_nothing(pipeline, monkeypatch):
     assert rows == 500, "Saving the watermark failed, but the new rows stayed. Put both in one transaction."
 
 
+def test_refuses_an_empty_id_list(pipeline, monkeypatch):
+    pipeline(1)
+    real = Handler.route
+
+    def no_ids(self, path, params):
+        return (200, {"ids": []}) if path == "/v2/bookings/ids" else real(self, path, params)
+
+    monkeypatch.setattr(Handler, "route", no_ids)
+    refused = False
+    try:
+        pipeline(2)
+    except ValueError:
+        refused = True
+    assert refused, "An empty id list means a broken extract. Raise ValueError before you change the table."
+    rows = pipeline.query("SELECT count(*), count(*) FILTER (WHERE is_deleted) FROM bookings")[0]
+    assert rows == (500, 0), "The id list was empty, but the table changed. Check the list before the transaction."
+
+
 def test_running_a_day_twice(pipeline):
     for day in (1, 2, 3):
         pipeline(day)
@@ -4858,7 +4877,7 @@ def test_running_a_day_twice(pipeline):
 **Hints.**
 
 1. Build it in the order of the task, bookings before ids, and run it by hand with the API on day 1. Every part is an exercise you have done, and the helpers cover most of it.
-2. `since` is None on the first run, else the watermark minus `timedelta(hours=3)`. `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT false` is safe to repeat. Use `try/finally` to close the connection.
+2. `since` is None on the first run, else the watermark minus `timedelta(hours=3)`. Raise `ValueError` if the list of ids is empty. `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT false` is safe to repeat. Use `try/finally` to close the connection.
 3. Inside the transaction: `upsert_bookings(conn, "bookings", rows)`, the ALTER, `UPDATE bookings SET is_deleted = NOT list_contains(?::BIGINT[], id)` with `[ids]`, `if rows: write_state(conn, "bookings", max(r["updated_at"] for r in rows))`, then COMMIT. On error: ROLLBACK and `raise`.
 
 ### `choosing_a_tool` (lesson): Write it, or use a tool

@@ -55,14 +55,14 @@ def upsert_bookings(conn, table: str, rows) -> None:
 
 
 def read_state(conn, stream: str) -> str | None:
-    """The saved cursor for `stream`, or None before the first load."""
+    """The saved watermark of `stream`, or None before the first load."""
     conn.execute("CREATE TABLE IF NOT EXISTS _ingest_state (stream VARCHAR PRIMARY KEY, cursor_value VARCHAR NOT NULL)")
     row = conn.execute("SELECT cursor_value FROM _ingest_state WHERE stream = ?", [stream]).fetchone()
     return row[0] if row else None
 
 
 def write_state(conn, stream: str, cursor_value: str) -> None:
-    """Save the cursor for `stream`, replacing the old one."""
+    """Save the watermark of `stream`, replacing the old one."""
     conn.execute("CREATE TABLE IF NOT EXISTS _ingest_state (stream VARCHAR PRIMARY KEY, cursor_value VARCHAR NOT NULL)")
     conn.execute("INSERT OR REPLACE INTO _ingest_state VALUES (?, ?)", [stream, cursor_value])
 

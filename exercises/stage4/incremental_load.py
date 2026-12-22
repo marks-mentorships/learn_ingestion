@@ -1,11 +1,11 @@
 """Exercise: load only what changed.
 
 TASK: write incremental_load(conn, base_url).
-- Read the saved cursor of the stream "bookings".
-- Fetch the bookings that changed since then. On the first run the cursor is None: fetch all.
+- Read the saved watermark of the stream "bookings".
+- Fetch the bookings that changed since then. On the first run the watermark is None: fetch all.
 - Append the rows to the table raw_bookings_log. Create it if it is missing.
-- Save the largest updated_at of these rows as the new cursor, after the insert.
-  If no rows came back, leave the cursor alone.
+- Save the largest updated_at of these rows as the new watermark, after the insert.
+  If no rows came back, leave the watermark alone.
 - Return how many rows you fetched.
 
 Finished helpers (open source/client.py and source/warehouse.py to read them):

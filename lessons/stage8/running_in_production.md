@@ -106,12 +106,13 @@ Schedulers retry, and people press the button again. All of this is safe only if
 `final_pipeline` puts the course together. The order matters:
 
 1. Read the saved watermark.
-2. Go back 3 hours from it. This lookback catches late rows, such as 121 and 122.
+2. Go back 3 hours from it. This lookback catches late rows, such as 121 and 122. [What the cursor does not see](../stage5/late_and_deleted_rows.html) shows how to calculate with such a time.
 3. Fetch the changed bookings, **then** the list of ids. A booking made between the two calls is then in the ids but not yet in the rows. The next run picks it up. In the other order it would be in the rows and not in the ids, and you would mark it deleted.
-4. In one **transaction** (a group of changes that all happen or none do): upsert the rows, mark deleted bookings, save the new watermark.
-5. Close the connection, also after an error. `try` and `finally` do that.
+4. Stop with a `ValueError` if the list of ids is empty. An empty list means a broken extract. Without this check, every booking would be marked deleted.
+5. In one **transaction** (a group of changes that all happen or none do): upsert the rows, mark deleted bookings, save the new watermark.
+6. Close the connection, also after an error. `try` and `finally` do that.
 
-The solution of this course also stops when the list of ids is empty. An empty list means a broken extract. Without that guard, every booking would be marked deleted.
+The table that `upsert_bookings` makes has no `is_deleted` column, so the pipeline must add it. `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` does that on the first run and changes nothing on the later ones.
 
 `client.py` and `warehouse.py` hold ready helpers for fetching, upserting and state. Use them.
 

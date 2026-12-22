@@ -4,7 +4,7 @@ Build it in the order of the task, bookings before ids, and run it by hand with 
 
 ## Hint 2
 
-`since` is None on the first run, else the watermark minus `timedelta(hours=3)`. `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT false` is safe to repeat. Use `try/finally` to close the connection.
+`since` is None on the first run, else the watermark minus `timedelta(hours=3)`. Raise `ValueError` if the list of ids is empty. `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT false` is safe to repeat. Use `try/finally` to close the connection.
 
 ## Hint 3
 

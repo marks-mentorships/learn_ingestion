@@ -47,10 +47,12 @@ A **paginator** tells dlt how to get the next page. `data_selector` is the field
 | --- | --- |
 | `"auth": {"type": "bearer", "token": ...}` | Sends `Authorization: Bearer ...` |
 | `"paginator": {"type": "cursor", ...}` | Follows a page cursor |
-| `cursor_path` | The field of the answer that holds the next page cursor |
-| `cursor_param` | The query parameter that sends it back |
-| `"incremental": {"cursor_path": ..., "initial_value": ...}` | The cursor field, and the start of the first run |
+| `cursor_path` in `paginator` | The field of the answer that holds the next page cursor |
+| `cursor_param` in `paginator` | The query parameter that sends it back |
+| `"incremental": {"cursor_path": ..., "initial_value": ...}` | Here `cursor_path` is the cursor field of each row, `updated_at`. `initial_value` is the start of the first run |
 | `"{incremental.start_value}"` in `params` | Puts the saved value into the request |
+
+dlt uses the name `cursor_path` twice. In `paginator` it leads to the page cursor. In `incremental` it names the cursor field, as in `dlt.sources.incremental("updated_at")`.
 
 ![Four parts of the config, auth, paginator, data_selector and incremental, each pointing at the part of the request or the answer that it describes.](../../images/stage7/dlt_sources_and_contracts/01_config_to_api.png)
 

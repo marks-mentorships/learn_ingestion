@@ -105,6 +105,10 @@ python -m exercises.stage0.first_load
 
 It prints `3 rows in raw_bookings`. Run it again and it prints `6 rows in raw_bookings`: the same three bookings, twice.
 
+## The course keys
+
+The course waits for one letter and then **Enter**. So when a page says "press `v`", type `v` and press Enter. Without Enter, nothing happens, and the next letter joins the first.
+
 ## Setup
 
 Run this once in your own terminal tab, inside `~/learn_ingestion`, with the environment active:

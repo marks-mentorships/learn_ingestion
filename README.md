@@ -60,6 +60,8 @@ The course remembers where you stopped.
 
 ## How it works
 
+Every key in the course needs **Enter**: "press `v`" means type `v`, then press Enter.
+
 The course runs in one terminal tab. When a task asks you to start the API, open a second tab for it and a third one for your own commands (Mac: **Cmd + T**, Windows Terminal: **Ctrl + Shift + D**). In each new tab, run `cd ~/learn_ingestion` and `source .venv/bin/activate`.
 
 - **Lessons**: press `l` to read the lesson in your browser. Then press `n`.

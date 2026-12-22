@@ -2,7 +2,7 @@ import duckdb
 import pytest
 
 from source import warehouse
-from source.api import load_day
+from source.api import Handler, load_day
 from checks.conftest import call, load_exercise
 
 module = load_exercise("stage8.final_pipeline")
@@ -82,6 +82,24 @@ def test_failed_run_saves_nothing(pipeline, monkeypatch):
         pass
     assert rows is not None, "The database is still open after a failed run. Close the connection in finally."
     assert rows == 500, "Saving the watermark failed, but the new rows stayed. Put both in one transaction."
+
+
+def test_refuses_an_empty_id_list(pipeline, monkeypatch):
+    pipeline(1)
+    real = Handler.route
+
+    def no_ids(self, path, params):
+        return (200, {"ids": []}) if path == "/v2/bookings/ids" else real(self, path, params)
+
+    monkeypatch.setattr(Handler, "route", no_ids)
+    refused = False
+    try:
+        pipeline(2)
+    except ValueError:
+        refused = True
+    assert refused, "An empty id list means a broken extract. Raise ValueError before you change the table."
+    rows = pipeline.query("SELECT count(*), count(*) FILTER (WHERE is_deleted) FROM bookings")[0]
+    assert rows == (500, 0), "The id list was empty, but the table changed. Check the list before the transaction."
 
 
 def test_running_a_day_twice(pipeline):

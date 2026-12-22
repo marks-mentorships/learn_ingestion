@@ -5,6 +5,7 @@ TASK: write run(base_url, db_path, sleep). It must be safe to run again at any t
 2. Go back 3 hours from the saved watermark. First run: no watermark, fetch everything.
 3. Fetch the changed bookings first, then the list of ids. Pass sleep=sleep to both.
    (The other way round, a booking made in between would look deleted.)
+   If the list of ids is empty, the extract is broken: raise ValueError and change no booking.
 4. In one transaction:
    - upsert the rows into the table bookings
    - add the column is_deleted if it is missing, and set it: true for every booking

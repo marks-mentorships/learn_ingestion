@@ -63,16 +63,16 @@ print(pipeline.last_trace.last_normalize_info.row_counts[&quot;bookings&quot;])
 <td>Follows a page cursor</td>
 </tr>
 <tr>
-<td><code>cursor_path</code></td>
+<td><code>cursor_path</code> in <code>paginator</code></td>
 <td>The field of the answer that holds the next page cursor</td>
 </tr>
 <tr>
-<td><code>cursor_param</code></td>
+<td><code>cursor_param</code> in <code>paginator</code></td>
 <td>The query parameter that sends it back</td>
 </tr>
 <tr>
 <td><code>"incremental": {"cursor_path": ..., "initial_value": ...}</code></td>
-<td>The cursor field, and the start of the first run</td>
+<td>Here <code>cursor_path</code> is the cursor field of each row, <code>updated_at</code>. <code>initial_value</code> is the start of the first run</td>
 </tr>
 <tr>
 <td><code>"{incremental.start_value}"</code> in <code>params</code></td>
@@ -80,6 +80,7 @@ print(pipeline.last_trace.last_normalize_info.row_counts[&quot;bookings&quot;])
 </tr>
 </tbody>
 </table>
+<p>dlt uses the name <code>cursor_path</code> twice. In <code>paginator</code> it leads to the page cursor. In <code>incremental</code> it names the cursor field, as in <code>dlt.sources.incremental("updated_at")</code>.</p>
 <p><img alt="Four parts of the config, auth, paginator, data_selector and incremental, each pointing at the part of the request or the answer that it describes." src="../../images/stage7/dlt_sources_and_contracts/01_config_to_api.png" /></p>
 <p>This replaces your page loop, your retries and your state. dlt&rsquo;s HTTP client retries <code>429</code> and every <code>5xx</code> status, up to 5 attempts in total, and it waits as long as <code>Retry-After</code> says (at most 5 minutes).</p>
 <p>dlt can often guess the paginator and the data field. Write them down anyway. A guess can change when the answer changes.</p>

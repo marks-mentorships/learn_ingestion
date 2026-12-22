@@ -32,6 +32,24 @@ for since in (&quot;2020-01-11T22:20:00Z&quot;, &quot;2020-01-11T19:20:00Z&quot;
 </code></pre>
 <p>Without a lookback you get 46 rows. Booking 121 stays <code>paid</code> in your warehouse. With 3 hours you get 56 rows, and you learn that it is <code>cancelled</code>.</p>
 <p>The extra rows are ones you already have. The merge makes that harmless.</p>
+<h2>Calculate with a time</h2>
+<p>A watermark is text, and Python cannot add hours to text or take them away. Turn it into a <code>datetime</code>, calculate, and turn it back. This example moves a time 45 minutes forward:</p>
+<pre><code class="language-python">from datetime import datetime, timedelta
+
+FORMAT = &quot;%Y-%m-%dT%H:%M:%SZ&quot;
+moment = datetime.strptime(&quot;2020-01-31T23:30:00Z&quot;, FORMAT)
+print(moment)
+print((moment + timedelta(minutes=45)).strftime(FORMAT))
+</code></pre>
+<pre><code>2020-01-31 23:30:00
+2020-02-01T00:15:00Z
+</code></pre>
+<ul>
+<li><code>FORMAT</code> describes the text: <code>%Y</code> is the year, <code>%m</code> the month, <code>%d</code> the day, <code>%H:%M:%S</code> the time. <code>T</code> and <code>Z</code> stand for themselves.</li>
+<li><code>datetime.strptime(text, FORMAT)</code> reads text into a <code>datetime</code>.</li>
+<li><code>timedelta(minutes=45)</code> is a length of time. <code>hours=</code> and <code>days=</code> work too. Add it with <code>+</code> and subtract it with <code>-</code>.</li>
+<li><code>.strftime(FORMAT)</code> writes the <code>datetime</code> as text again.</li>
+</ul>
 <h2>How long</h2>
 <p>Look at how late rows really are in your data. Here, 2 hours would start at 20:20 and catch 122 but miss 121. A longer window costs more rows to fetch and merge. With a safe merge, it never makes the result wrong. A row later than the window is still missed.</p>
 <h2>Deleted rows</h2>

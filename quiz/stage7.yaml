@@ -1,0 +1,113 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An passes 500 bookings to `pipeline.run`. Each has a `contact` object. What does dlt do that she did by hand before?"
+    options:
+      a: "It cleans the wrong values so that every row is correct"
+      b: "It creates typed columns such as `contact__country`"
+      c: "It starts a new database server to hold the data"
+      d: "It writes a dashboard that shows the new bookings"
+    answer: b
+    explanation: |
+      dlt works out the columns and types from the rows, and turns the fields of an object into columns. It does not know which values are correct, and it does not build dashboards.
+    related_item: dlt_basics
+
+  - id: stage7_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A table holds the 500 bookings of day 1. An runs the day 3 snapshot of 567 bookings with no `write_disposition`. How many rows are there now?"
+    options:
+      a: "567, because the old rows are gone"
+      b: "500, because nothing new is kept"
+      c: "1067 rows"
+      d: "570, one row for each booking id"
+    answer: c
+    explanation: |
+      The default is `append`, so dlt adds 567 rows below the 500 and you get 1067. `replace` would give 567.
+    related_item: first_pipeline
+
+  - id: stage7_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Booking 401 changed to cancelled. An loads it with `write_disposition=\"merge\"`. What does `primary_key=\"id\"` let dlt do?"
+    options:
+      a: "Find the old row for 401 and replace it"
+      b: "Sort the table by id so queries run in order"
+      c: "Reject any booking that has no status value"
+      d: "Delete bookings that are gone from the source"
+    answer: a
+    explanation: |
+      The primary key says which rows are the same booking. Without it, `merge` adds the rows again like `append`. It does not find deleted bookings.
+    related_item: dlt_merge
+
+  - id: stage7_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Tuan deletes the folder in `pipelines_dir` by mistake. The DuckDB file is fine. What happens on the next run of the incremental pipeline?"
+    options:
+      a: "dlt stops and asks you to type the watermark in"
+      b: "dlt loads every booking again from the start"
+      c: "dlt reads the state back from the warehouse"
+      d: "dlt drops the tables and creates them again"
+    answer: c
+    explanation: |
+      The state is in the pipeline folder and also in `_dlt_pipeline_state` in the warehouse. If the folder is lost, dlt restores the state from the table.
+    related_item: dlt_incremental
+
+  - id: stage7_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A resource uses `dlt.sources.incremental(\"updated_at\")` with no `initial_value`. It has never run. What is `updated_at.last_value`?"
+    options:
+      a: "The current time"
+      b: "`None`"
+      c: "An empty list"
+      d: "The newest `updated_at` in the API"
+    answer: b
+    explanation: |
+      Nothing has been loaded, so there is no watermark yet. Your fetch function must accept `None` and ask for everything.
+    related_item: dlt_cursors
+
+  - id: stage7_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Linh asks why there is a second table named `bookings__extras`. What is the right answer?"
+    options:
+      a: "A backup copy of `bookings` that dlt keeps"
+      b: "A list of rows that failed to load last time"
+      c: "The state of the pipeline, stored as rows"
+      d: "A child table with one row per extra"
+    answer: d
+    explanation: |
+      `extras` is a list inside each booking. dlt puts the entries in a child table and links each one to its booking with `_dlt_parent_id` and `_dlt_id`.
+    related_item: first_pipeline
+
+  - id: stage7_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An's REST source loads the first 100 bookings and then needs the next 100. What is the paginator for?"
+    options:
+      a: "Turning the rows into typed columns in DuckDB"
+      b: "Saving the watermark between two separate runs"
+      c: "Adding the API key to each request header"
+      d: "Telling dlt how to ask for the next page"
+    answer: d
+    explanation: |
+      A paginator says where the next page cursor or page number is and how to send it. Types, state and the key are other parts of the setup.
+    related_item: rest_api_bookings
+
+  - id: stage7_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "The schema contract has `\"data_type\": \"freeze\"`. A new booking has `amount` set to `\"n/a\"` in a number column. What happens?"
+    options:
+      a: "The load stops, and nothing from it is loaded"
+      b: "The value lands in a new column called `amount__v_text`"
+      c: "Only that one row is skipped, and the others are loaded"
+      d: "The value is stored as zero, and a warning is printed"
+    answer: a
+    explanation: |
+      `freeze` stops the whole load. Option b is the default `evolve`, and option c is what `discard_row` does.
+    related_item: dlt_contract

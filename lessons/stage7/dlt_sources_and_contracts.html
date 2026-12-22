@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Describe the API, control the shape</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Describe the API, control the shape</h1>
+<p>So far An has written the requests herself. dlt can also read a description of an API and send the requests. It can also refuse data that does not fit.</p>
+<h2>A REST source</h2>
+<p><code>rest_api_source(config)</code> takes a dictionary with two parts:</p>
+<ul>
+<li><code>client</code>: how to reach the API. The address, the key and the paginator.</li>
+<li><code>resources</code>: what to read. The path, the query parameters, where the rows are, and the incremental cursor.</li>
+</ul>
+<p>This example reads the old page-number path, <code>/bookings</code>, which needs no key. Save it as <code>work/pages.py</code>, start the API with <code>python -m source.api</code>, and run <code>python -m work.pages</code> in another tab.</p>
+<pre><code class="language-python">import dlt
+from dlt.sources.rest_api import rest_api_source
+
+config = {
+    &quot;client&quot;: {
+        &quot;base_url&quot;: &quot;http://127.0.0.1:8765&quot;,
+        &quot;paginator&quot;: {&quot;type&quot;: &quot;page_number&quot;, &quot;base_page&quot;: 1, &quot;total_path&quot;: &quot;total_pages&quot;},
+    },
+    &quot;resources&quot;: [
+        {&quot;name&quot;: &quot;bookings&quot;, &quot;endpoint&quot;: {&quot;path&quot;: &quot;bookings&quot;, &quot;params&quot;: {&quot;per_page&quot;: 100}, &quot;data_selector&quot;: &quot;data&quot;}},
+    ],
+}
+
+pipeline = dlt.pipeline(
+    pipeline_name=&quot;demo_pages&quot;,
+    destination=dlt.destinations.duckdb(&quot;work/demo_pages.duckdb&quot;),
+    dataset_name=&quot;raw&quot;,
+    pipelines_dir=&quot;work/pipelines&quot;,
+)
+pipeline.run(rest_api_source(config), write_disposition=&quot;replace&quot;)
+print(pipeline.last_trace.last_normalize_info.row_counts[&quot;bookings&quot;])
+</code></pre>
+<pre><code class="language-text">500
+</code></pre>
+<p>A <strong>paginator</strong> tells dlt how to get the next page. <code>data_selector</code> is the field of the answer that holds the rows.</p>
+<p><code>/v2/bookings</code> is different. It needs a key, and it uses a page cursor. These are the settings for that:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"auth": {"type": "bearer", "token": ...}</code></td>
+<td>Sends <code>Authorization: Bearer ...</code></td>
+</tr>
+<tr>
+<td><code>"paginator": {"type": "cursor", ...}</code></td>
+<td>Follows a page cursor</td>
+</tr>
+<tr>
+<td><code>cursor_path</code></td>
+<td>The field of the answer that holds the next page cursor</td>
+</tr>
+<tr>
+<td><code>cursor_param</code></td>
+<td>The query parameter that sends it back</td>
+</tr>
+<tr>
+<td><code>"incremental": {"cursor_path": ..., "initial_value": ...}</code></td>
+<td>The cursor field, and the start of the first run</td>
+</tr>
+<tr>
+<td><code>"{incremental.start_value}"</code> in <code>params</code></td>
+<td>Puts the saved value into the request</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Four parts of the config, auth, paginator, data_selector and incremental, each pointing at the part of the request or the answer that it describes." src="../../images/stage7/dlt_sources_and_contracts/01_config_to_api.png" /></p>
+<p>This replaces your page loop, your retries and your state. dlt&rsquo;s HTTP client retries <code>429</code> and every <code>5xx</code> status, up to 5 attempts in total, and it waits as long as <code>Retry-After</code> says.</p>
+<p>dlt can often guess the paginator and the data field. Write them down anyway. A guess can change when the answer changes.</p>
+<h2>What happens to a surprising value</h2>
+<p>On day 4 the app changes shape. Booking 575 has <code>amount</code> as the text <code>"2250000"</code>. Booking 577 has <code>"n/a"</code>. Both use <code>night_count</code> instead of <code>nights</code>. Save this as <code>work/demo.py</code> and run <code>python -m work.demo</code>.</p>
+<pre><code class="language-python">import dlt
+from source.api import load_day
+
+rows = [r for r in load_day(4) if r[&quot;id&quot;] in (575, 577)]
+
+pipeline = dlt.pipeline(
+    pipeline_name=&quot;demo&quot;,
+    destination=dlt.destinations.duckdb(&quot;work/demo.duckdb&quot;),
+    dataset_name=&quot;raw&quot;,
+    pipelines_dir=&quot;work/pipelines&quot;,
+)
+pipeline.run(load_day(3), table_name=&quot;bookings&quot;)
+pipeline.run(rows, table_name=&quot;bookings&quot;)
+</code></pre>
+<pre><code class="language-bash">python -m source.warehouse --db work/demo.duckdb &quot;SELECT id, amount, amount__v_text, night_count, nights FROM raw.bookings WHERE id IN (575, 577) ORDER BY id&quot;
+</code></pre>
+<pre><code class="language-text">┌───────┬─────────┬────────────────┬─────────────┬────────┐
+│  id   │ amount  │ amount__v_text │ night_count │ nights │
+│ int64 │  int64  │    varchar     │    int64    │ int64  │
+├───────┼─────────┼────────────────┼─────────────┼────────┤
+│   575 │ 2250000 │ NULL           │           5 │   NULL │
+│   577 │    NULL │ n/a            │           3 │   NULL │
+└───────┴─────────┴────────────────┴─────────────┴────────┘
+</code></pre>
+<p>Nothing failed. <code>"2250000"</code> became a number. <code>"n/a"</code> went into a new column, <code>amount__v_text</code>, and <code>amount</code> is empty. The renamed field got its own column. Nobody was told.</p>
+<h2>Schema contracts</h2>
+<p>A <strong>schema contract</strong> says what may change. Pass <code>schema_contract</code> to <code>pipeline.run</code>. It has three parts:</p>
+<ul>
+<li><code>tables</code>: new tables</li>
+<li><code>columns</code>: new columns</li>
+<li><code>data_type</code>: values that do not fit the type of their column</li>
+</ul>
+<p>Each part takes one of these values:</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>evolve</code> (the default)</td>
+<td>Accept the change</td>
+</tr>
+<tr>
+<td><code>freeze</code></td>
+<td>Stop the load with an error</td>
+</tr>
+<tr>
+<td><code>discard_row</code></td>
+<td>Skip the whole row</td>
+</tr>
+<tr>
+<td><code>discard_value</code></td>
+<td>Keep the row, drop the value</td>
+</tr>
+</tbody>
+</table>
+<p>To try <code>freeze</code>, save a copy as <code>work/frozen.py</code>. Name the pipeline <code>demo_frozen</code> and the database <code>work/demo_frozen.duckdb</code>. Add <code>schema_contract={"data_type": "freeze"}</code> to the last <code>pipeline.run</code>. Now the same two rows stop the load. The error holds this sentence:</p>
+<pre><code class="language-text">Can't add variant column `amount__v_text` for table `bookings` because `data_types` are frozen.
+</code></pre>
+<p>The load is all or nothing. Booking 575 is not loaded either.</p>
+<h2>A stopped load stays pending</h2>
+<p>The stopped data stays in the pipeline folder as a <strong>pending package</strong>. The next run tries it again and ignores your new data. Remove it with this command, and answer <code>y</code>:</p>
+<pre><code class="language-bash">dlt pipeline --pipelines-dir work/pipelines demo_frozen abort-packages
+</code></pre>
+<pre><code class="language-text">Found pipeline demo_frozen in work/pipelines
+Extracted packages to delete: 1797945933.2596118
+
+After aborting, local pipeline state and schemas will be restored to the point at which the oldest aborted package started.
+Proceed? [y/N]: y
+Done. Packages aborted, local state and schemas restored to the point before the aborted load.
+</code></pre>
+<p><code>demo_frozen</code> is the name of the pipeline that stopped. Use your pipeline&rsquo;s name. The error message leaves out <code>--pipelines-dir</code>, and you need it here. Your number will be different.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Trusting the defaults. <code>evolve</code> accepts changes without a word.</li>
+<li>Freezing <code>columns</code> when you only mean to stop bad values. A new field then stops the load.</li>
+<li>Running again after a stopped load without <code>abort-packages</code>.</li>
+<li>Leaving out <code>auth</code>. The API answers <code>401</code>.</li>
+</ul>
+<p>Two exercises use this page: <code>rest_api_bookings</code> and <code>dlt_contract</code>.</p>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

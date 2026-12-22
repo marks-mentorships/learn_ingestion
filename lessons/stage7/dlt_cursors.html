@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>dlt remembers the cursor</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>dlt remembers the cursor</h1>
+<p>In stage 4, An saved the watermark in a table and read it before each run. dlt does that part for her.</p>
+<h2>A resource</h2>
+<p>A <strong>resource</strong> is a function marked with <code>@dlt.resource</code> that yields rows. A function with <code>yield</code> is a <strong>generator</strong>: it hands out rows bit by bit.</p>
+<p>To load only changes, add one argument to the resource:</p>
+<pre><code class="language-python">@dlt.resource(name=&quot;changes&quot;)
+def changes(updated_at=dlt.sources.incremental(&quot;updated_at&quot;)):
+    print(&quot;last_value:&quot;, updated_at.last_value)
+    yield from fetch(updated_at.last_value)  # fetch() is your function
+</code></pre>
+<ul>
+<li><code>updated_at</code> is the <strong>cursor field</strong>, the column to watch.</li>
+<li><code>updated_at.last_value</code> is the <strong>watermark</strong>: the largest value dlt has loaded.</li>
+<li>On the first run, <code>last_value</code> is <code>None</code>. If you pass <code>initial_value="..."</code>, it is that value instead.</li>
+</ul>
+<p>dlt does not know your API. <strong>You</strong> send <code>last_value</code> to it, as <code>updated_since</code>. If you do not, dlt downloads everything and drops most of it. The table looks right and each run costs a full load.</p>
+<p><img alt="The incremental loop with four steps. dlt reads the state, loads and saves the state. You write the fetch step." src="../../images/stage7/dlt_cursors/01_the_loop.png" /></p>
+<h2>What each run asks for</h2>
+<p>This is what the pipeline of the next exercise sends to the API, one run per day:</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th><code>updated_since</code> sent</th>
+<th>Rows fetched</th>
+<th>Rows loaded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>day 1</td>
+<td>nothing</td>
+<td>500</td>
+<td>500</td>
+</tr>
+<tr>
+<td>day 2</td>
+<td><code>2020-01-10T23:59:30Z</code></td>
+<td>68</td>
+<td>65</td>
+</tr>
+<tr>
+<td>day 3</td>
+<td><code>2020-01-11T22:20:00Z</code></td>
+<td>46</td>
+<td>45</td>
+</tr>
+</tbody>
+</table>
+<p>The API includes the watermark itself. So the last rows of the previous run come back. dlt remembers them and drops them. On day 2 those are bookings 498, 499 and 500. Booking 501 has the same second but is new, so dlt loads it.</p>
+<p>Run day 3 a second time with nothing new. The API sends 1 row and dlt loads 0.</p>
+<h2>Where the state lives</h2>
+<p>The state is in two places:</p>
+<ul>
+<li>in the pipeline folder, under <code>pipelines_dir</code></li>
+<li>in the table <code>raw._dlt_pipeline_state</code> in the warehouse</li>
+</ul>
+<p>If you lose the folder, the next run reads the state back from the warehouse.</p>
+<p>To look at it, run this after the first run of your exercise:</p>
+<pre><code class="language-bash">dlt pipeline --pipelines-dir work/pipelines bookings_incremental info -v
+</code></pre>
+<p>This is the part about the cursor:</p>
+<pre><code class="language-text">sources:
+{
+  &quot;bookings_incremental&quot;: {
+    &quot;resources&quot;: {
+      &quot;bookings&quot;: {
+        &quot;incremental&quot;: {
+          &quot;updated_at&quot;: {
+            &quot;initial_value&quot;: null,
+            &quot;last_value&quot;: &quot;2020-01-10T23:59:30Z&quot;,
+            &quot;unique_hashes&quot;: [
+              &quot;n1jO4aOkZ/lf&quot;,
+              &quot;j3194mUM3gnc&quot;,
+              &quot;wmoPJHxTMR2r&quot;
+            ],
+            &quot;start_value&quot;: null
+          }
+        }
+      }
+    }
+  }
+}
+</code></pre>
+<p><code>unique_hashes</code> are short fingerprints of the three rows at the watermark.</p>
+<h2>Late rows and deleted rows</h2>
+<p>Bookings 121 and 122 were cancelled at 20:15 and 20:40 on day 2. The API shows this only on day 3. The watermark is already 22:20, so the run above misses them. Both stay <code>paid</code>.</p>
+<p><code>lag</code> is a <strong>lookback</strong>: it moves the start back. For a text time like this one, the unit is seconds.</p>
+<pre><code class="language-python">updated_at=dlt.sources.incremental(&quot;updated_at&quot;, lag=10800)  # 3 hours
+</code></pre>
+<p>With <code>lag=10800</code>, the day 2 run asks from <code>2020-01-10T20:59:30Z</code>. The day 3 run asks from <code>2020-01-11T19:20:00Z</code>, and 121 and 122 are now <code>cancelled</code>. It also loads all 56 rows it fetches. It does not drop the repeats, so you need <code>merge</code> to stop duplicates.</p>
+<p><code>lag</code> does not help with deleted rows. After day 3 the table has 570 rows. The source has 567. Booking 77 is still there, as in stage 5.</p>
+<h2>Run your exercise</h2>
+<p>Start the API in a third tab:</p>
+<pre><code class="language-bash">python -m source.api --day 1
+</code></pre>
+<p>Then run <code>python -m exercises.stage7.dlt_incremental</code>. Stop the API with <strong>Ctrl + C</strong>, start it with <code>--day 2</code>, and run the file again.</p>
+<pre><code class="language-bash">python -m source.warehouse --db work/dlt_incremental.duckdb &quot;SELECT id, status, updated_at AT TIME ZONE 'UTC' AS updated_at FROM raw.bookings WHERE id IN (401, 501) ORDER BY id&quot;
+</code></pre>
+<pre><code class="language-text">┌───────┬───────────┬─────────────────────┐
+│  id   │  status   │     updated_at      │
+│ int64 │  varchar  │      timestamp      │
+├───────┼───────────┼─────────────────────┤
+│   401 │ cancelled │ 2020-01-11 01:00:00 │
+│   501 │ paid      │ 2020-01-10 23:59:30 │
+└───────┴───────────┴─────────────────────┘
+</code></pre>
+<p>dlt stores these times with a time zone. <code>AT TIME ZONE 'UTC'</code> shows them in UTC on every computer.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Declaring <code>dlt.sources.incremental</code> and not sending <code>last_value</code> to the API.</li>
+<li>Treating <code>last_value</code> as never empty. On the first run it is <code>None</code>.</li>
+<li>Leaving out <code>merge</code> and <code>primary_key</code>. A changed booking is then added a second time.</li>
+<li>Mixing up the API&rsquo;s <code>cursor</code> (the page cursor) with the cursor field <code>updated_at</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

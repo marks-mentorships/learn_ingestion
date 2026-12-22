@@ -62,7 +62,7 @@ Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. Copy
 - **Time** is UTC. The API sends text such as `2020-01-10T23:59:30Z`. DuckDB tables use TIMESTAMP in UTC. Turn TIMESTAMP WITH TIME ZONE into TIMESTAMP with `AT TIME ZONE 'UTC'`, never with a cast.
 - **No real sleeping** in checked code. Functions that wait take `sleep=time.sleep` as an argument.
 - **SQL exercises** are Python files with one constant (`LOAD_LISTINGS = """..."""`), so the engine's local verifier can check them.
-- **Versions** are pinned in `pyproject.toml` and listed in `SPEC.md`. When you raise one, run all tests and check the outputs quoted in lessons. dlt 1.33.0 does not support Python 3.15.
+- **Versions** are pinned in `pyproject.toml` and listed in `SPEC.md`. When you raise one, run all tests and check the outputs quoted in lessons. dlt 1.33.0 does not declare support for Python 3.15.
 
 ## Checks
 

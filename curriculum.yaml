@@ -5,7 +5,7 @@
 # learners' progress.txt stores it.
 
 requires:                # read by `ingestion-learn doctor`
-  python: "3.11"         # up to 3.14: dlt does not support 3.15 yet
+  python: "3.11"         # up to 3.14: dlt does not declare 3.15 yet
   uv: true
   ports: [8765]          # the booking API of the learner's own runs
   commands: [curl]

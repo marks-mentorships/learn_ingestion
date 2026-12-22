@@ -2,7 +2,7 @@
 
 The design of the `ingestion-learn` course: what each item teaches, what the learner reads, and how each exercise is checked. Builders work from this file. `CLAUDE.md` holds the writing and file rules.
 
-**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 131 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. Not tested: WSL. The lessons, hints pages, quizzes and drawings do not exist yet.
+**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 131 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. The checks also pass with all outside network traffic blocked. Not tested: WSL, and the engine as a git dependency (its tag `v0.1.0` did not exist yet). The lessons, hints pages, quizzes and drawings do not exist yet.
 
 ## 1. The course in short
 
@@ -24,7 +24,7 @@ The design of the `ingestion-learn` course: what each item teaches, what the lea
 
 `pyproject.toml`: `requires-python = ">=3.11,<3.15"`, dependencies `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.0`, `dlt[duckdb]==1.33.0`, `duckdb==2.0.1`, `requests==2.34.2`. Script: `ingestion-learn = "cli.main:app"`. Packages to include: `cli*`, `source*`. pytest `testpaths = ["tests"]`, `pythonpath = ["."]`. Commit `uv.lock`.
 
-A machine whose newest Python is 3.15 gets a resolver error from plain `uv venv`, so every setup text says `uv venv --python 3.13`.
+dlt does not declare support for Python 3.15, so every setup text says `uv venv --python 3.13`. (On 3.15 the packages do install and the checks pass, but nobody promises that it stays so.)
 
 **Prerequisites** (`requires:` in `curriculum.yaml`, read by `ingestion-learn doctor`): Python 3.11 or newer, `uv`, `curl`, and port 8765 free. The port is only for the learner's own runs. The checks use a free port each time. Docker is not needed.
 
@@ -627,10 +627,11 @@ def main() -> None:
     parser.add_argument("sql")
     parser.add_argument("--db", default=str(WAREHOUSE))
     args = parser.parse_args()
-    if not Path(args.db).exists():
-        raise SystemExit(f"{args.db} does not exist yet. Run a load first.")
+    found = Path(args.db).exists()
+    if not found:
+        print(f"{args.db} does not exist yet, so this runs on an empty database.")
     try:
-        with duckdb.connect(args.db, read_only=True) as conn:
+        with duckdb.connect(args.db, read_only=True) if found else duckdb.connect() as conn:
             conn.sql(args.sql).show(max_width=160)
     except duckdb.Error as e:
         raise SystemExit(str(e))
@@ -792,7 +793,7 @@ Items are in curriculum order. **Goal** is what the learner can do afterwards. F
 
 **Goal.** The learner can say what extract and load mean and where ingestion sits before modeling and dashboards.
 
-**Outline.** (1) An's problem: Linh asks how many bookings there were yesterday, the rows are in Tuan's app database, and heavy questions there slow the app. (2) Extract: get a copy of the data out of the source. (3) Load: put it in the warehouse. (4) ETL and ELT: transform before or after the load. This course loads first and keeps a raw copy, so a mistake in the transformation can be redone without asking the source again. (5) What makes it hard: many pages, failures, only changes, running twice, a shape that changes. One line each, with the stage that covers it. (6) Setup: `ingestion-learn doctor`.
+**Outline.** (1) An's problem: Linh asks how many bookings there were yesterday, the rows are in Tuan's app database, and heavy questions there slow the app. (2) Extract: get a copy of the data out of the source. (3) Load: put it in the warehouse. (4) ETL and ELT: transform before or after the load. This course loads first and keeps a raw copy, so a mistake in the transformation can be redone without asking the source again. (5) What makes it hard: many pages, failures, only changes, running twice, a shape that changes. One line each, with the stage that covers it. (6) DuckDB from Python, the tools for `first_load`: `conn.execute(sql)`, `conn.executemany(sql, list_of_rows)` with one `?` per value, `.fetchone()` and `.fetchall()`. (7) Setup: `ingestion-learn doctor`.
 
 **Diagram.** Left to right: the app database behind the booking API, a CSV sheet and payment files. Arrows "extract" and "load" into one warehouse with `raw_` tables, then `stg_` tables, then a chart. Highlight the two arrows.
 
@@ -802,7 +803,7 @@ Items are in curriculum order. **Goal** is what the learner can do afterwards. F
 
 **Goal.** The learner can start the source, ask it a question with curl, and knows the source changes from day to day.
 
-**Outline.** (1) Three terminals: the course, the API, and your commands. (2) `python -m source.api` and `curl -s http://127.0.0.1:8765/health`. (3) The four paths, as a table. (4) Days: `--day 2` is the same source one day later. Table of days 1 to 4 with 500, 540, 567 and 587 bookings. Do not reveal the late and deleted rows yet: say "some rows change". (5) The files in `data/files`. (6) Your warehouse: `work/warehouse.duckdb`, and `python -m source.warehouse "SHOW TABLES"`. DuckDB allows one writing program at a time: a second one fails with `Could not set lock on file`. (7) The checks start their own API and warehouse, so nothing you do can break them.
+**Outline.** (1) Three terminals: the course, the API, and your commands. (2) `python -m source.api` and `curl -s http://127.0.0.1:8765/health`. (3) The four paths, as a table. (4) Days: `--day 2` is the same source one day later. Table of days 1 to 4 with 500, 540, 567 and 587 bookings. Do not reveal the late and deleted rows yet: say "some rows change". (5) The files in `data/files`. (6) Your warehouse: `work/warehouse.duckdb`, and `python -m source.warehouse "SHOW TABLES"`. Before your first load the file does not exist, and the command says so and uses an empty database. DuckDB allows one writing program at a time: a second one fails with `Could not set lock on file`. (7) The checks start their own API and warehouse, so nothing you do can break them.
 
 **Diagram.** Three terminal windows side by side (course, API, commands), with an arrow from the command window to the API and one to the `work/warehouse.duckdb` file.
 
@@ -1266,7 +1267,7 @@ def test_paid_at_is_a_timestamp(conn):
 
 **Hints.**
 
-1. `read_json` works like `read_csv`. Select from it once to see what you get, then name the columns you need.
+1. `read_json` works like `read_csv`. Look at it first: `python -m source.warehouse "SELECT * FROM read_json('data/files/payments_2020-01-10.jsonl') LIMIT 3"`. Then name the columns you need.
 2. `method` is one column with fields inside. Reach them with a dot: `method.type`. Rename with `AS method_type`.
 3. `method.last4 AS card_last4` and `paid_at AT TIME ZONE 'UTC' AS paid_at`, from `read_json('data/files/payments_2020-01-10.jsonl', format = 'newline_delimited')`.
 
@@ -2409,7 +2410,7 @@ def test_works_again_after_a_failure(conn):
 
 **Goal.** The learner can explain cursor field, watermark and state, and the order of the steps.
 
-**Outline.** (1) The cursor field: a column that grows whenever a row changes. `updated_at` works. `created_at` misses changes to old bookings. `id` misses them too. (2) The watermark: the largest value you have loaded. (3) Ties: booking 501 was saved in the same second as the watermark, after the first run. Asking for "later than" loses it forever. Ask for "from this second on" and accept that a few rows come twice. (4) State: keep the watermark in a table, one row per stream. (5) The order: read state, fetch, load, save state. Saving first loses rows when the load fails. (6) Use the largest `updated_at` you received, not the clock of your computer. (7) First run: no state, so fetch everything.
+**Outline.** (1) The cursor field: a column that grows whenever a row changes. `updated_at` works. `created_at` misses changes to old bookings. `id` misses them too. (2) The watermark: the largest value you have loaded. (3) Ties: booking 501 was saved in the same second as the watermark, after the first run. Asking for "later than" loses it forever. Ask for "from this second on" and accept that a few rows come twice. (4) State: keep the watermark in a table, one row per stream. The stream is the primary key, and `INSERT OR REPLACE` overwrites its row. (5) The order: read state, fetch, load, save state. Saving first loses rows when the load fails. (6) Use the largest `updated_at` you received, not the clock of your computer. (7) First run: no state, so fetch everything.
 
 **Diagram.** A time line of `updated_at` with a mark at 23:59:30. Bookings 498, 499 and 500 on the mark, 501 also on the mark but arriving later (blue circle). Two arrows: "> misses 501", ">= gets it".
 
@@ -2708,7 +2709,7 @@ def test_run_with_nothing_new(api, conn):
 
 **Goal.** The learner knows three ways to make a load repeatable.
 
-**Outline.** (1) Every pipeline runs twice one day: a retry, a rerun, a backfill. Idempotent means that the second run changes nothing. (2) Appending doubles rows, and then the revenue. (3) Way 1: append to a log, keep the latest version with `QUALIFY row_number() ... = 1`. (4) Way 2: `MERGE INTO` on a key. One row per key in the batch first: with two new rows for one id, MERGE inserts both, or fails if the table has a primary key. (5) Way 3: delete a day and insert it again, for rows without `updated_at`. (6) A transaction: `BEGIN`, work, `COMMIT`, and `ROLLBACK` when something fails. After an error DuckDB refuses everything until `ROLLBACK`: `Current transaction is aborted (please ROLLBACK)`. (7) Put the state in the same transaction as the rows.
+**Outline.** (1) Every pipeline runs twice one day: a retry, a rerun, a backfill. Idempotent means that the second run changes nothing. (2) Appending doubles rows, and then the revenue. (3) Way 1: append to a log, keep the latest version with `QUALIFY row_number() ... = 1`. (4) Way 2: `MERGE INTO` on a key. One row per key in the batch first: with two new rows for one id, MERGE inserts both, or fails if the table has a primary key. (5) Way 3: delete a day and insert it again, for rows without `updated_at`. Values go in as parameters (`?`), also the path in `read_json(?)`. (6) A transaction: `BEGIN`, work, `COMMIT`, and `ROLLBACK` when something fails. After an error DuckDB refuses everything until `ROLLBACK`: `Current transaction is aborted (please ROLLBACK)`. (7) Put the state in the same transaction as the rows.
 
 **Diagram.** One batch loaded twice in two ways. Append: 44 rows, then 88 (highlighted). Merge: 44, then 44.
 
@@ -3119,7 +3120,7 @@ def test_rows_fail_so_state_is_undone(conn):
 
 **Goal.** The learner knows the two blind spots of an incremental load and a fix for each.
 
-**Outline.** (1) Late rows: booking 121 changed at 20:15 on day 2, but its copy of the app was offline, and the API showed it on day 3. Your watermark was already 22:20. (2) Lookback: ask from a few hours before the watermark. Rows come twice, and the merge makes that harmless. (3) How long: look at how late rows really are. Longer costs more rows, never correctness. (4) Deleted rows: a row that is gone has no `updated_at`. Compare the ids. (5) Mark, do not delete: `is_deleted` keeps the history. (6) An empty id list means a broken extract, not an empty business. (7) Many teams also do a full load once a week, which repairs everything.
+**Outline.** (1) Late rows: booking 121 changed at 20:15 on day 2, but its copy of the app was offline, and the API showed it on day 3. Your watermark was already 22:20. (2) Lookback: ask from a few hours before the watermark. Rows come twice, and the merge makes that harmless. (3) How long: look at how late rows really are. Longer costs more rows, never correctness. (4) Deleted rows: a row that is gone has no `updated_at`. Compare the ids. A Python list goes into DuckDB as one parameter: `SELECT unnest(?::BIGINT[])`. (5) Mark, do not delete: `is_deleted` keeps the history. (6) An empty id list means a broken extract, not an empty business. (7) Many teams also do a full load once a week, which repairs everything.
 
 **Diagram.** A time line with the watermark at 22:20 and bookings 121 (20:15) and 122 (20:40) appearing on day 3 behind it. A violet band from 19:20 to 22:20 labelled "lookback, 3 hours".
 
@@ -3315,7 +3316,7 @@ def test_refuses_an_empty_list(table):
 
 **Goal.** The learner can name the kinds of drift and spot them early.
 
-**Outline.** (1) Tuan ships a new app version on day 4 and nobody tells An. (2) Added: `channel`. Your load ignores it and you lose data without an error. (3) Renamed: `nights` is now `night_count`. The old column fills with NULL, and the average stay is wrong. (4) Type change: `amount` arrives as `"2250000"`, or as `"n/a"`, which stops the load. (5) Removed. (6) The quiet changes are the dangerous ones. (7) Compare each batch with the shape you expect, and tell someone. (8) `ALTER TABLE ... ADD COLUMN`: old rows get NULL. (9) A renamed field: keep both raw columns, join them in staging with `coalesce`.
+**Outline.** (1) Tuan ships a new app version on day 4 and nobody tells An. (2) Added: `channel`. Your load ignores it and you lose data without an error. (3) Renamed: `nights` is now `night_count`. The old column fills with NULL, and the average stay is wrong. (4) Type change: `amount` arrives as `"2250000"`, or as `"n/a"`, which stops the load. (5) Removed. (6) The quiet changes are the dangerous ones. (7) Compare each batch with the shape you expect, and tell someone. (8) `DESCRIBE` lists the columns of a table, and `ALTER TABLE ... ADD COLUMN` adds one: old rows get NULL. (9) A renamed field: keep both raw columns, join them in staging with `coalesce`.
 
 **Diagram.** Booking 570 and booking 571 next to each other as field lists. Lines between equal fields, `nights` to `night_count` in blue, `channel` highlighted.
 
@@ -3706,7 +3707,7 @@ def test_input_is_not_changed():
 
 **Outline.** (1) dlt is a Python library for extract and load. (2) A pipeline has a name, a destination and a dataset (a schema in DuckDB). (3) `pipeline.run(data, table_name=...)`: extract, normalize, load. It finds the types, turns `contact` into `contact__country` and `contact__language`, and puts the list `extras` into its own table `bookings__extras`, linked by `_dlt_parent_id` and `_dlt_id`. (4) `write_disposition`: append (the default), replace, merge with a `primary_key`. (5) Its own tables: `_dlt_loads`, `_dlt_pipeline_state`, `_dlt_version`. (6) A table with two columns: "you built" and "dlt has". (7) dlt reports usage to its makers by default. This repo turns that off in `.dlt/config.toml`. (8) Use one database file per pipeline here. Two pipelines that write the same tables in the same dataset can break each other.
 
-**Diagram.** Booking 498 or any booking with one extra as nested JSON on the left. On the right a row in `bookings` and a row in `bookings__extras`, joined by a line. Highlight the two keys.
+**Diagram.** Booking 5 (one extra: motorbike, 150000) as nested JSON on the left. On the right a row in `bookings` and a row in `bookings__extras`, joined by a line. Highlight the two keys.
 
 **Worked example.** Loading day 1: `raw.bookings` 500 rows, `raw.bookings__extras` 420 rows. Show it with `python -m source.warehouse --db work/dlt_first.duckdb "SHOW ALL TABLES"`.
 
@@ -4010,7 +4011,7 @@ def test_second_run_asks_only_for_changes(api, tmp_path):
 
 **Goal.** The learner can read a REST source config and set a schema contract.
 
-**Outline.** (1) `rest_api_source(config)`: `client` (address, auth, paginator) and `resources` (path, params, where the rows are, incremental). (2) What it replaces: your page loop, your retries, your state. dlt's own requests client retries 429 and all 5xx up to 5 tries and obeys `Retry-After`. (3) The cursor paginator: `cursor_path` is where the next cursor is, `cursor_param` is how to send it back. (4) `{incremental.start_value}` in `params`. (5) `schema_contract` for `tables`, `columns` and `data_type`, with evolve, freeze, `discard_row` and `discard_value`. (6) The default is evolve: `"2250000"` is turned into a number without a word, and `"n/a"` lands in a new column `amount__v_text`. (7) After a stopped load the package stays pending, and the next run tries it again and ignores your new data. Clear it with `dlt pipeline <name> abort-packages`.
+**Outline.** (1) `rest_api_source(config)`: `client` (address, auth, paginator) and `resources` (path, params, where the rows are, incremental). (2) What it replaces: your page loop, your retries, your state. dlt's own requests client retries 429 and all 5xx up to 5 tries and obeys `Retry-After`. (3) The cursor paginator: `cursor_path` is where the next cursor is, `cursor_param` is how to send it back. dlt can often guess the paginator and the field with the rows. Write them down anyway: a guess can change when the answer changes. (4) `{incremental.start_value}` in `params`. (5) `schema_contract` for `tables`, `columns` and `data_type`, with evolve, freeze, `discard_row` and `discard_value`. (6) The default is evolve: `"2250000"` is turned into a number without a word, and `"n/a"` lands in a new column `amount__v_text`. (7) After a stopped load the package stays pending, and the next run tries it again and ignores your new data. Clear it with `dlt pipeline --pipelines-dir work/pipelines <name> abort-packages` and answer yes to its question.
 
 **Diagram.** The config as four boxes (auth, paginator, data_selector, incremental), each with an arrow to the part of an API answer or request it describes.
 
@@ -4122,7 +4123,7 @@ def run_pipeline(base_url: str, api_key: str, db_path: str, pipelines_dir: str):
     return pipeline.run(rest_api_source(bookings_config(base_url, api_key)))
 ```
 
-**Pass.** 500 rows from exactly 5 requests with 5 different cursor values; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and the table has 540 rows. **Scaffold fails:** it runs, but without `auth` the API answers 401, and that is the message.
+**Pass.** 500 rows from exactly 5 requests with 5 different cursor values; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and the table has 540 rows. **Scaffold fails:** it runs, but without `auth` the API answers 401, and that is the message. Known gap: without `paginator` or `data_selector` the check still passes, because dlt guesses both correctly for this API. The result is right, so the check accepts it.
 
 **Check.**
 
@@ -4290,7 +4291,7 @@ def test_changed_type_stops_the_load(tmp_path):
 
 **Goal.** The learner knows what a daily pipeline needs besides code that works.
 
-**Outline.** (1) A scheduler (cron, Airflow) starts it. It only sees the exit code: an unhandled exception in Python gives 1, success gives 0. So never swallow an error. (2) Checks after each load: row count against the source, unique keys, required fields, freshness. (3) A good check names what failed. (4) Log one line per run: start, rows fetched, new watermark. (5) Backfill: load an old period again. Cut it into windows, so one failure costs one window. (6) Half-open windows: start included, end not. Windows that touch have no gap and no double rows. (7) Idempotent loads make all of this safe.
+**Outline.** (1) A scheduler (cron, Airflow) starts it. It only sees the exit code: an unhandled exception in Python gives 1, success gives 0. So never swallow an error. (2) Checks after each load: row count against the source, unique keys, required fields, freshness. `count(*) FILTER (WHERE ...)` counts only some rows, so one query can serve several checks. (3) A good check names what failed. (4) Log one line per run: start, rows fetched, new watermark. (5) Backfill: load an old period again. Cut it into windows, so one failure costs one window. (6) Half-open windows: start included, end not. Windows that touch have no gap and no double rows. (7) Idempotent loads make all of this safe.
 
 **Diagram.** A week as seven boxes from a scheduler. Wednesday failed (blue circle). Thursday's run reads the old watermark and picks up both days.
 
@@ -4513,7 +4514,8 @@ Lesson page: `running_in_production`.
 TASK: write run(base_url, db_path, sleep). It must be safe to run again at any time.
 1. Open the warehouse with connect(db_path) and read the state of "bookings".
 2. Go back 3 hours from the saved watermark. First run: no watermark, fetch everything.
-3. Fetch the changed bookings and the list of ids. Pass sleep=sleep to both.
+3. Fetch the changed bookings first, then the list of ids. Pass sleep=sleep to both.
+   (The other way round, a booking made in between would look deleted.)
 4. In one transaction:
    - upsert the rows into the table bookings
    - add the column is_deleted if it is missing, and set it: true for every booking
@@ -4631,7 +4633,8 @@ def test_only_changes_are_fetched(pipeline):
     pipeline(1)
     before = len(pipeline.server.requests)
     second = pipeline(2)
-    assert pipeline.server.requests[before]["params"].get("updated_since"), "The second run asked for everything. Read the saved watermark."
+    asked = [r["params"] for r in pipeline.server.requests[before:] if r["path"] == "/v2/bookings"]
+    assert asked and asked[0].get("updated_since"), "The second run asked for everything. Read the saved watermark."
     assert second["fetched"] < 100, f"The second run fetched {second['fetched']} rows. Only changes and the lookback should come."
 
 
@@ -4645,7 +4648,7 @@ def test_running_a_day_twice(pipeline):
 
 **Hints.**
 
-1. Build it in the order of the task and run it by hand with the API on day 1. Every part is an exercise you have done, and the helpers cover most of it.
+1. Build it in the order of the task, bookings before ids, and run it by hand with the API on day 1. Every part is an exercise you have done, and the helpers cover most of it.
 2. `since` is None on the first run, else the watermark minus `timedelta(hours=3)`. `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT false` is safe to repeat. Use `try/finally` to close the connection.
 3. Inside the transaction: `upsert_bookings(conn, "bookings", rows)`, the ALTER, `UPDATE bookings SET is_deleted = NOT list_contains(?::BIGINT[], id)` with `[ids]`, `if rows: write_state(conn, "bookings", max(r["updated_at"] for r in rows))`, then COMMIT. On error: ROLLBACK and `raise`.
 

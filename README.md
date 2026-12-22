@@ -60,7 +60,7 @@ The course remembers where you stopped.
 
 ## How it works
 
-The course runs in one terminal tab. Open a second tab for your own commands, and a third one when a task asks you to start the API (Mac: **Cmd + T**, Windows Terminal: **Ctrl + Shift + D**). In each new tab, run `cd ~/learn_ingestion` and `source .venv/bin/activate`.
+The course runs in one terminal tab. When a task asks you to start the API, open a second tab for it and a third one for your own commands (Mac: **Cmd + T**, Windows Terminal: **Ctrl + Shift + D**). In each new tab, run `cd ~/learn_ingestion` and `source .venv/bin/activate`.
 
 - **Lessons**: press `l` to read the lesson in your browser. Then press `n`.
 - **Exercises**: open the file the course names, for example `exercises/stage2/page_numbers.py`. The task is at the top. Write your code, save, and press `v`. When it passes, press `n`.

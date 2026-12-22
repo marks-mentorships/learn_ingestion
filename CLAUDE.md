@@ -59,7 +59,7 @@ Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. The 
 - **Ports.** 8765 is for the learner's own runs. Checks start a server on a free port. Never use 8765 in a check.
 - **Nothing depends on an earlier exercise.** Learners can skip. A check builds the tables it needs, and an exercise imports helpers only from `source/`.
 - **`work/`** holds what learners make by hand: `warehouse.duckdb`, `final.duckdb`, and one database per dlt exercise (`dlt_first`, `dlt_incremental`, `dlt_rest`). Two dlt pipelines must not share a database here: they create the same tables with different rules, and the second one fails.
-- **Time** is UTC. The API sends text such as `2020-01-10T23:59:30Z`. DuckDB tables use TIMESTAMP in UTC. Turn TIMESTAMP WITH TIME ZONE into TIMESTAMP with `AT TIME ZONE 'UTC'`, never with a cast.
+- **Time** is UTC. The API sends text such as `2020-01-10T23:59:30Z`. DuckDB tables use TIMESTAMP in UTC. Turn TIMESTAMP WITH TIME ZONE into TIMESTAMP with `AT TIME ZONE 'UTC'`, never with a cast. One exception: `loaded_at` in `load_many_files` is `now()`, so it keeps its time zone.
 - **No real sleeping** in checked code. Functions that wait take `sleep=time.sleep` as an argument.
 - **SQL exercises** are Python files with one constant (`LOAD_LISTINGS = """..."""`), so the engine's local verifier can check them.
 - **Versions** are pinned in `pyproject.toml` and listed in `SPEC.md`. When you raise one, run all tests and check the outputs quoted in lessons. dlt 1.33.0 does not declare support for Python 3.15.
@@ -82,7 +82,7 @@ One file per stage, 8 to 12 questions, on the topics in `SPEC.md`: `multiple_cho
 
 - The correct option must not be the longest one.
 - Spread the correct answers across a, b, c and d.
-- The engine shuffles options. In an explanation write "option b"; never "the first option" or "all of the above".
+- The engine shuffles options. Never refer to an option by letter or position, and never write "all of the above".
 - Ask about a situation ("the run stopped after the insert, before the state was saved"), not about a definition.
 
 ## Drawings

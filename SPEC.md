@@ -517,13 +517,19 @@ RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
 def get_json(url: str, params: dict | None = None, max_attempts: int = 5, sleep=time.sleep) -> dict:
-    """GET with the API key, a timeout and retries. Raises requests.HTTPError when it gives up."""
+    """GET with the API key, a timeout and retries. Raises when it gives up."""
     headers = {"Authorization": f"Bearer {os.environ.get('BOOKINGS_API_KEY', 'learn-key')}"}
     for attempt in range(1, max_attempts + 1):
-        response = requests.get(url, params=params, headers=headers, timeout=10)
-        if response.status_code not in RETRY_STATUS or attempt == max_attempts:
-            break
-        retry_after = response.headers.get("Retry-After")
+        retry_after = None
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=10)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == max_attempts:
+                raise
+        else:
+            if response.status_code not in RETRY_STATUS or attempt == max_attempts:
+                break
+            retry_after = response.headers.get("Retry-After")
         sleep(float(retry_after) if retry_after else min(2.0 ** (attempt - 1), 30.0))
     response.raise_for_status()
     return response.json()
@@ -1372,7 +1378,7 @@ def test_loaded_at(conn):
 
 **Outline.** (1) A request: method, address, parameters, headers. (2) An answer: status code, headers, body. Codes 200, 400, 401, 404, 429, 500, 503 with one line each. (3) `requests.get(url, params=..., timeout=10)`. requests has no timeout of its own and can wait forever. (4) `raise_for_status()`: requests does not raise on 500 by itself, so a broken answer can look like an empty one. (5) `response.json()["data"]`. (6) Keys: send them in the `Authorization` header, keep them in an environment variable, never in code or git. `export BOOKINGS_API_KEY=learn-key`.
 
-**Diagram.** An (Python) and the API with two arrows. Request: `GET /bookings?page=1`, header `Authorization`. Answer: `200`, `{"data": [...]}`. Blue circle on the status code.
+**Diagram.** An (Python) and the API with two arrows. Request: `GET /v2/bookings`, header `Authorization`. Answer: `200`, `{"data": [...]}`. Blue circle on the status code.
 
 **Worked example.** `curl -i http://127.0.0.1:8765/v2/bookings` shows `HTTP/1.1 401 Unauthorized` and `{"error": "missing or wrong API key"}`. The same with `-H "Authorization: Bearer learn-key"` shows 200.
 
@@ -1573,9 +1579,9 @@ def test_key_is_not_in_the_code():
 
 **Outline.** (1) Why APIs send pages. (2) Page numbers: ask 1, 2, 3 until `total_pages`. (3) The weak spot: a row added at the front moves everything back by one, so the last row of page 1 comes again as the first row of page 2. A deleted row does the opposite, and one row is skipped. (4) Cursors: "give me what comes after this row". New rows cannot shift it. Send the cursor back unchanged. (5) Generators: `yield` rows, so page 2 is fetched only when page 1 is used up. (6) Stop conditions, and what an endless loop looks like. (7) Save what you fetched to a file before you load it: write to a `.tmp` file, then rename.
 
-**Diagram.** Two rows of boxes. Top: page 1 (500 to 451), then a new booking 501 arrives and page 2 starts with 451 again (highlighted). Bottom: a cursor after 451, and the next page starts at 450.
+**Diagram.** Two rows of boxes. Top: page 1 (500 to 451), then a new booking 501 arrives and page 2 starts with 451 again (highlighted). Bottom: with a cursor (oldest change first), page 1 ends at booking 51 and page 2 starts at 52.
 
-**Worked example.** Start `python -m source.api --busy` and run a finished `page_numbers`: `510 rows, 500 different bookings`.
+**Worked example.** Start `python -m source.api --busy` and run a finished `page_numbers`: `510 rows, 500 different bookings` (on a freshly started server).
 
 ### `page_numbers` (exercise): Fetch every page
 
@@ -2018,7 +2024,7 @@ def test_obeys_retry_after():
 
 **Goal.** The learner can put retries around a request, by hand and with the library.
 
-**Outline.** (1) The loop: try, decide, wait, try again. (2) Lost connections have no status code: catch `requests.ConnectionError` and `requests.Timeout`. (3) Do not wait after the last try. (4) Pass `sleep` in as an argument, so a test does not wait. (5) The library way: `Session`, `HTTPAdapter` and urllib3's `Retry`. A plain Session does not retry. With `backoff_factor=0.5` the waits are 0, 1, 2, 4 seconds: the first retry comes at once. It obeys `Retry-After` for 413, 429 and 503. When it gives up on a status it raises `requests.exceptions.RetryError`, not `HTTPError`. (6) Retry only GET: repeating a POST could book the room twice.
+**Outline.** (1) The loop: try, decide, wait, try again. (2) Lost connections have no status code: catch `requests.ConnectionError` and `requests.Timeout`. (3) Do not wait after the last try. (4) Pass `sleep` in as an argument, so a test does not wait. (5) The library way: `Session`, `HTTPAdapter` and urllib3's `Retry`. A plain Session does not retry. With `backoff_factor=0.5` the waits are 0, 1, 2, 4 and 8 seconds: the first retry comes at once. When an answer has a `Retry-After` header, it waits that long instead, for any status it retries. When it gives up on a status it raises `requests.exceptions.RetryError`, not `HTTPError`. (6) Retry only GET: repeating a POST could book the room twice.
 
 **Diagram.** A loop as a circle: send, check, wait, with two exits: "200: return the body" and "last try: raise the error".
 
@@ -2709,7 +2715,7 @@ def test_run_with_nothing_new(api, conn):
 
 **Goal.** The learner knows three ways to make a load repeatable.
 
-**Outline.** (1) Every pipeline runs twice one day: a retry, a rerun, a backfill. Idempotent means that the second run changes nothing. (2) Appending doubles rows, and then the revenue. (3) Way 1: append to a log, keep the latest version with `QUALIFY row_number() ... = 1`. (4) Way 2: `MERGE INTO` on a key. One row per key in the batch first: with two new rows for one id, MERGE inserts both, or fails if the table has a primary key. (5) Way 3: delete a day and insert it again, for rows without `updated_at`. Values go in as parameters (`?`), also the path in `read_json(?)`. (6) A transaction: `BEGIN`, work, `COMMIT`, and `ROLLBACK` when something fails. After an error DuckDB refuses everything until `ROLLBACK`: `Current transaction is aborted (please ROLLBACK)`. (7) Put the state in the same transaction as the rows.
+**Outline.** (1) Every pipeline runs twice one day: a retry, a rerun, a backfill. Idempotent means that the second run changes nothing. (2) Appending doubles rows, and then the revenue. (3) Way 1: append to a log, keep the latest version with `QUALIFY row_number() ... = 1`. (4) Way 2: `MERGE INTO` on a key. One row per key in the batch first: with two new rows for one id, MERGE inserts both, or fails if the table has a primary key. With two batch rows for an id that exists, there is no error: one is kept, possibly the older. (5) Way 3: delete a day and insert it again, for rows without `updated_at`. Values go in as parameters (`?`), also the path in `read_json(?)`. (6) A transaction: `BEGIN`, work, `COMMIT`, and `ROLLBACK` when something fails. After an error DuckDB refuses everything until `ROLLBACK`: `Current transaction is aborted (please ROLLBACK)`. (7) Put the state in the same transaction as the rows.
 
 **Diagram.** One batch loaded twice in two ways. Append: 44 rows, then 88 (highlighted). Merge: 44, then 44.
 
@@ -3316,7 +3322,7 @@ def test_refuses_an_empty_list(table):
 
 **Goal.** The learner can name the kinds of drift and spot them early.
 
-**Outline.** (1) Tuan ships a new app version on day 4 and nobody tells An. (2) Added: `channel`. Your load ignores it and you lose data without an error. (3) Renamed: `nights` is now `night_count`. The old column fills with NULL, and the average stay is wrong. (4) Type change: `amount` arrives as `"2250000"`, or as `"n/a"`, which stops the load. (5) Removed. (6) The quiet changes are the dangerous ones. (7) Compare each batch with the shape you expect, and tell someone. (8) `DESCRIBE` lists the columns of a table, and `ALTER TABLE ... ADD COLUMN` adds one: old rows get NULL. (9) A renamed field: keep both raw columns, join them in staging with `coalesce`.
+**Outline.** (1) Tuan ships a new app version on day 4 and nobody tells An. (2) Added: `channel`. Your load ignores it and you lose data without an error. (3) Renamed: `nights` is now `night_count`. The old column fills with NULL, and the average stay is wrong. (4) Type change: `amount` arrives as `"2250000"`, which DuckDB converts without a word, or as `"n/a"`, which stops the load. Rows before it stay in the table. (5) Removed. (6) The quiet changes are the dangerous ones. (7) Compare each batch with the shape you expect, and tell someone. (8) `DESCRIBE` lists the columns of a table, and `ALTER TABLE ... ADD COLUMN` adds one: old rows get NULL. (9) A renamed field: keep both raw columns, join them in staging with `coalesce`.
 
 **Diagram.** Booking 570 and booking 571 next to each other as field lists. Lines between equal fields, `nights` to `night_count` in blue, `channel` highlighted.
 
@@ -3414,6 +3420,7 @@ Lesson page: `schema_drift`.
 """Exercise: make room for new fields.
 
 TASK: write add_missing_columns(conn, table, row).
+`row` holds only plain values (bool, int, float or str). Nested fields are left out.
 - Find the fields of `row` that `table` has no column for.
   DESCRIBE <table> returns one row per column. The name comes first.
 - Add a column for each one with ALTER TABLE. Pick the type with SQL_TYPES.
@@ -3705,7 +3712,7 @@ def test_input_is_not_changed():
 
 **Goal.** The learner can map the parts built by hand to the parts of dlt.
 
-**Outline.** (1) dlt is a Python library for extract and load. (2) A pipeline has a name, a destination and a dataset (a schema in DuckDB). (3) `pipeline.run(data, table_name=...)`: extract, normalize, load. It finds the types, turns `contact` into `contact__country` and `contact__language`, and puts the list `extras` into its own table `bookings__extras`, linked by `_dlt_parent_id` and `_dlt_id`. (4) `write_disposition`: append (the default), replace, merge with a `primary_key`. (5) Its own tables: `_dlt_loads`, `_dlt_pipeline_state`, `_dlt_version`. (6) A table with two columns: "you built" and "dlt has". (7) dlt reports usage to its makers by default. This repo turns that off in `.dlt/config.toml`. (8) Use one database file per pipeline here. Two pipelines that write the same tables in the same dataset can break each other.
+**Outline.** (1) dlt is a Python library for extract and load. (2) A pipeline has a name, a destination and a dataset (a schema in DuckDB). (3) `pipeline.run(data, table_name=...)`: extract, normalize, load. It finds the types, turns `contact` into `contact__country` and `contact__language`, and puts the list `extras` into its own table `bookings__extras`, linked by `_dlt_parent_id` and `_dlt_id`. (4) `write_disposition`: append (the default), replace, merge with a `primary_key` (without a key, merge appends and says nothing). (5) Its own tables: `_dlt_loads`, `_dlt_pipeline_state`, `_dlt_version`. (6) A table with two columns: "you built" and "dlt has". (7) dlt reports usage to its makers by default. This repo turns that off in `.dlt/config.toml`. (8) Use one database file per pipeline here. Two pipelines that write the same tables in the same dataset can break each other.
 
 **Diagram.** Booking 5 (one extra: motorbike, 150000) as nested JSON on the left. On the right a row in `bookings` and a row in `bookings__extras`, joined by a line. Highlight the two keys.
 
@@ -3894,11 +3901,11 @@ def test_safe_to_repeat(tmp_path):
 
 **Goal.** The learner can use `dlt.sources.incremental` and knows where the state is.
 
-**Outline.** (1) A resource: a function with `@dlt.resource` that yields rows. (2) `updated_at=dlt.sources.incremental("updated_at")` as an argument. `last_value` is None on the first run, or the `initial_value` if you give one. (3) You still have to send it to the API. Without that dlt fetches everything and throws most of it away. (4) Rows on the watermark that dlt has already seen are dropped, so a second run with nothing new loads 0 rows. (5) The state sits in the pipeline folder and in `_dlt_pipeline_state` in the warehouse. If the folder is lost, dlt reads the state back from the warehouse. (6) `lag=10800` is a lookback of 3 hours, in seconds. (7) `dlt pipeline --pipelines-dir work/pipelines bookings_incremental info`.
+**Outline.** (1) A resource: a function with `@dlt.resource` that yields rows. (2) `updated_at=dlt.sources.incremental("updated_at")` as an argument. `last_value` is None on the first run, or the `initial_value` if you give one. (3) You still have to send it to the API. Without that dlt fetches everything and throws most of it away. (4) Rows on the watermark that dlt has already seen are dropped, so a second run with nothing new loads 0 rows. (5) The state sits in the pipeline folder and in `_dlt_pipeline_state` in the warehouse. If the folder is lost, dlt reads the state back from the warehouse. (6) `lag=10800` is a lookback of 3 hours, in seconds. It also turns off the dropping of rows already seen. (7) `dlt pipeline --pipelines-dir work/pipelines bookings_incremental info -v` (the cursor state shows only with `-v`).
 
 **Diagram.** The loop from stage 4 (read state, fetch, load, save state) with the three steps dlt takes over in violet and "fetch" left to you.
 
-**Worked example.** Day 1, day 2 and day 3: the first requests send no `updated_since`, then `2020-01-10T23:59:30Z`, then `2020-01-11T22:20:00Z`. With `lag=10800` the third is `2020-01-11T19:20:00Z`, and booking 121 is cancelled as it should be.
+**Worked example.** Day 1, day 2 and day 3: the first requests send no `updated_since`, then `2020-01-10T23:59:30Z`, then `2020-01-11T22:20:00Z`. With `lag=10800` the second is `2020-01-10T20:59:30Z`, the third is `2020-01-11T19:20:00Z`, and booking 121 is cancelled as it should be.
 
 ### `dlt_incremental` (exercise): Let dlt remember
 
@@ -4011,7 +4018,7 @@ def test_second_run_asks_only_for_changes(api, tmp_path):
 
 **Goal.** The learner can read a REST source config and set a schema contract.
 
-**Outline.** (1) `rest_api_source(config)`: `client` (address, auth, paginator) and `resources` (path, params, where the rows are, incremental). (2) What it replaces: your page loop, your retries, your state. dlt's own requests client retries 429 and all 5xx up to 5 tries and obeys `Retry-After`. (3) The cursor paginator: `cursor_path` is where the next cursor is, `cursor_param` is how to send it back. dlt can often guess the paginator and the field with the rows. Write them down anyway: a guess can change when the answer changes. (4) `{incremental.start_value}` in `params`. (5) `schema_contract` for `tables`, `columns` and `data_type`, with evolve, freeze, `discard_row` and `discard_value`. (6) The default is evolve: `"2250000"` is turned into a number without a word, and `"n/a"` lands in a new column `amount__v_text`. (7) After a stopped load the package stays pending, and the next run tries it again and ignores your new data. Clear it with `dlt pipeline --pipelines-dir work/pipelines <name> abort-packages` and answer yes to its question.
+**Outline.** (1) `rest_api_source(config)`: `client` (address, auth, paginator) and `resources` (path, params, where the rows are, incremental). (2) What it replaces: your page loop, your retries, your state. dlt's own requests client retries 429 and all 5xx up to 5 tries and obeys `Retry-After`. (3) The cursor paginator: `cursor_path` is where the next cursor is, `cursor_param` is how to send it back. dlt can often guess the paginator and the field with the rows. Write them down anyway: a guess can change when the answer changes. (4) `{incremental.start_value}` in `params`. (5) `schema_contract` for `tables`, `columns` and `data_type`, with evolve, freeze, `discard_row` and `discard_value`. (6) The default is evolve: `"2250000"` is turned into a number without a word, and `"n/a"` lands in a new column `amount__v_text`. (7) After a stopped load the package stays pending, and the next run tries it again and ignores your new data. Clear it with `dlt pipeline --pipelines-dir work/pipelines <name> abort-packages` and answer yes to its question (the error message leaves out `--pipelines-dir`, which is needed here).
 
 **Diagram.** The config as four boxes (auth, paginator, data_selector, incremental), each with an arrow to the part of an API answer or request it describes.
 
@@ -4291,7 +4298,7 @@ def test_changed_type_stops_the_load(tmp_path):
 
 **Goal.** The learner knows what a daily pipeline needs besides code that works.
 
-**Outline.** (1) A scheduler (cron, Airflow) starts it. It only sees the exit code: an unhandled exception in Python gives 1, success gives 0. So never swallow an error. (2) Checks after each load: row count against the source, unique keys, required fields, freshness. `count(*) FILTER (WHERE ...)` counts only some rows, so one query can serve several checks. (3) A good check names what failed. (4) Log one line per run: start, rows fetched, new watermark. (5) Backfill: load an old period again. Cut it into windows, so one failure costs one window. (6) Half-open windows: start included, end not. Windows that touch have no gap and no double rows. (7) Idempotent loads make all of this safe.
+**Outline.** (1) A scheduler (cron, Airflow) starts it. An unhandled exception in Python gives exit code 1, success gives 0. Airflow marks the task from it; cron only mails the output. So never swallow an error. (2) Checks after each load: row count against the source, unique keys, required fields, freshness. `count(*) FILTER (WHERE ...)` counts only some rows, so one query can serve several checks. (3) A good check names what failed. (4) Log one line per run: start, rows fetched, new watermark. (5) Backfill: load an old period again. Cut it into windows, so one failure costs one window. (6) Half-open windows: start included, end not. Windows that touch have no gap and no double rows. (7) Idempotent loads make all of this safe. (8) The final pipeline, in order: read state, look back 3 hours, fetch rows then ids, one transaction (upsert, mark deleted, save watermark), close. A row count check leaves out rows marked deleted.
 
 **Diagram.** A week as seven boxes from a scheduler. Wednesday failed (blue circle). Thursday's run reads the old watermark and picks up both days.
 
@@ -4656,7 +4663,7 @@ def test_running_a_day_twice(pipeline):
 
 **Goal.** The learner can argue for a hand-written script, dlt, or a hosted connector, and knows where to go next.
 
-**Outline.** (1) Four options: your own script, a library (dlt), an open-source platform with connectors (Airbyte), a paid service (Fivetran). (2) Questions that decide: is there a connector, how many sources, who repairs it at night, what does it cost, how odd is the API. (3) What stays your job with every tool: keys, cursor field, deletes, drift policy, checks. (4) What to say in an interview: the seven words cursor, watermark, state, idempotent, late data, schema drift, backfill, each with the booking that shows it. (5) An extra: run your final pipeline on `--day 4`, see it stop on `n/a`, and add your quarantine from stage 6. (6) Next course: data modeling, which starts from the raw tables you can now build.
+**Outline.** (1) Four options: your own script, a library (dlt), a platform you host, with connectors (Airbyte, licence ELv2), a paid service (Fivetran). (2) Questions that decide: is there a connector, how many sources, who repairs it at night, what does it cost, how odd is the API. (3) What stays your job with every tool: keys, cursor field, deletes, drift policy, checks. (4) What to say in an interview: the seven words cursor, watermark, state, idempotent, late data, schema drift, backfill, each with the booking that shows it. (5) An extra: run your final pipeline on `--day 4`, see it stop on `n/a`, add your quarantine from stage 6, and fill `nights` from `night_count` (without that, 17 rows get NULL `nights` and no error). (6) Next course: data modeling, which starts from the raw tables you can now build.
 
 **Diagram.** A scale from "more control, more work" to "less work, more cost" with the four options on it. No logos: write the names by hand.
 

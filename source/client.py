@@ -12,13 +12,19 @@ RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
 def get_json(url: str, params: dict | None = None, max_attempts: int = 5, sleep=time.sleep) -> dict:
-    """GET with the API key, a timeout and retries. Raises requests.HTTPError when it gives up."""
+    """GET with the API key, a timeout and retries. Raises when it gives up."""
     headers = {"Authorization": f"Bearer {os.environ.get('BOOKINGS_API_KEY', 'learn-key')}"}
     for attempt in range(1, max_attempts + 1):
-        response = requests.get(url, params=params, headers=headers, timeout=10)
-        if response.status_code not in RETRY_STATUS or attempt == max_attempts:
-            break
-        retry_after = response.headers.get("Retry-After")
+        retry_after = None
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=10)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == max_attempts:
+                raise
+        else:
+            if response.status_code not in RETRY_STATUS or attempt == max_attempts:
+                break
+            retry_after = response.headers.get("Retry-After")
         sleep(float(retry_after) if retry_after else min(2.0 ** (attempt - 1), 30.0))
     response.raise_for_status()
     return response.json()

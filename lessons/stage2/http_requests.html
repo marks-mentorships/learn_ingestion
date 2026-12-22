@@ -127,8 +127,10 @@ print(response.json().get(&quot;data&quot;, []))
 
 token = os.environ.get(&quot;MY_TOKEN&quot;)
 if token is None:
-    print(&quot;MY_TOKEN is not set&quot;)
-requests.get(address, headers={&quot;Some-Header&quot;: f&quot;value {token}&quot;}, timeout=10)
+    raise SystemExit(&quot;MY_TOKEN is not set&quot;)   # stop here, so nothing is sent
+</code></pre>
+<p>Then put it in a header.</p>
+<pre><code class="language-python">requests.get(address, headers={&quot;Some-Header&quot;: f&quot;value {token}&quot;}, timeout=10)
 </code></pre>
 <h2>Common mistakes</h2>
 <ul>

@@ -37,6 +37,8 @@ curl -s -H "Authorization: Bearer learn-key" "http://127.0.0.1:8765/v2/bookings?
 
 This path lists the oldest change first, by `updated_at`. So the ids are not always in order: the first page of 50 ends with 49 and then 51. A booking that changes while you read moves to the end of the list, so you may get it twice.
 
+The course also ships a finished client in `source/client.py`. It has a cursor loop, so it shows one answer to `cursor_pages`. It is there so later stages work even if you skip an exercise. Try your own first.
+
 ## Yield rows one page at a time
 
 A **generator** is a function with `yield`. It hands out one value, pauses, and goes on when you ask for the next. `yield from a_list` hands out every item of the list, one by one.
@@ -71,6 +73,8 @@ Every page loop needs a way out:
 - Page numbers: stop after page `total_pages`.
 - Cursors: stop when `next_cursor` is `None`.
 
+Stopping at the first page that is not full also works. Here it costs one extra request: 500 divides evenly by 50, so page 10 is full and only page 11 comes back empty.
+
 In an **endless loop**, the same request goes out again and again and the program never ends. The usual cause is that you forgot to move on: `page` never grows, or the new cursor is never sent. `Ctrl + C` stops it.
 
 ## Save before you load
@@ -84,9 +88,9 @@ import json
 import os
 from pathlib import Path
 
-path = Path("demo/listings.jsonl")
+path = Path("work/demo/listings.jsonl")
 path.parent.mkdir(parents=True, exist_ok=True)     # make the folder
-tmp = path.with_name(path.name + ".tmp")           # demo/listings.jsonl.tmp
+tmp = path.with_name(path.name + ".tmp")           # work/demo/listings.jsonl.tmp
 with open(tmp, "w", encoding="utf-8") as f:
     f.write(json.dumps({"listing_id": 2}) + "\n")
 os.replace(tmp, path)                              # rename in one step
@@ -114,7 +118,6 @@ There are 10 extra rows, and they are all repeats. The bookings that arrived dur
 ## Common mistakes
 
 - Returning inside the loop before the last page, so you keep only page 1.
-- Stopping on a short page. With 500 bookings and 50 per page, no page is short.
 - Changing the page cursor before sending it back.
 - Building a full list in a function that should `yield`.
 - Writing straight to the final file.

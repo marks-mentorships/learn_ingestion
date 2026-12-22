@@ -33,6 +33,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <p>(The booking is shortened here.) Send the text back as <code>cursor=...</code>, unchanged, to get the next page. Do not build it or edit it. A cursor the API cannot read gives 400. On the last page, <code>next_cursor</code> is <code>null</code>, which Python reads as <code>None</code>.</p>
 <p>This path lists the oldest change first, by <code>updated_at</code>. So the ids are not always in order: the first page of 50 ends with 49 and then 51. A booking that changes while you read moves to the end of the list, so you may get it twice.</p>
+<p>The course also ships a finished client in <code>source/client.py</code>. It has a cursor loop, so it shows one answer to <code>cursor_pages</code>. It is there so later stages work even if you skip an exercise. Try your own first.</p>
 <h2>Yield rows one page at a time</h2>
 <p>A <strong>generator</strong> is a function with <code>yield</code>. It hands out one value, pauses, and goes on when you ask for the next. <code>yield from a_list</code> hands out every item of the list, one by one.</p>
 <pre><code class="language-python">def numbers():
@@ -59,6 +60,7 @@ fetching 4
 <li>Page numbers: stop after page <code>total_pages</code>.</li>
 <li>Cursors: stop when <code>next_cursor</code> is <code>None</code>.</li>
 </ul>
+<p>Stopping at the first page that is not full also works. Here it costs one extra request: 500 divides evenly by 50, so page 10 is full and only page 11 comes back empty.</p>
 <p>In an <strong>endless loop</strong>, the same request goes out again and again and the program never ends. The usual cause is that you forgot to move on: <code>page</code> never grows, or the new cursor is never sent. <code>Ctrl + C</code> stops it.</p>
 <h2>Save before you load</h2>
 <p>A later step may fail. Keep what you fetched in a file first. <strong>JSON Lines</strong> is one JSON object per line. <code>json.dumps(row)</code> makes the line, and you add <code>"\n"</code>.</p>
@@ -67,9 +69,9 @@ fetching 4
 import os
 from pathlib import Path
 
-path = Path(&quot;demo/listings.jsonl&quot;)
+path = Path(&quot;work/demo/listings.jsonl&quot;)
 path.parent.mkdir(parents=True, exist_ok=True)     # make the folder
-tmp = path.with_name(path.name + &quot;.tmp&quot;)           # demo/listings.jsonl.tmp
+tmp = path.with_name(path.name + &quot;.tmp&quot;)           # work/demo/listings.jsonl.tmp
 with open(tmp, &quot;w&quot;, encoding=&quot;utf-8&quot;) as f:
     f.write(json.dumps({&quot;listing_id&quot;: 2}) + &quot;\n&quot;)
 os.replace(tmp, path)                              # rename in one step
@@ -87,7 +89,6 @@ python -m exercises.stage2.page_numbers      # in another terminal
 <h2>Common mistakes</h2>
 <ul>
 <li>Returning inside the loop before the last page, so you keep only page 1.</li>
-<li>Stopping on a short page. With 500 bookings and 50 per page, no page is short.</li>
 <li>Changing the page cursor before sending it back.</li>
 <li>Building a full list in a function that should <code>yield</code>.</li>
 <li>Writing straight to the final file.</li>

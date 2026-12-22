@@ -3,7 +3,7 @@
 // Reader gets: a new row shifts page numbers so a row repeats; a cursor continues after the last row you got.
 const box=(x,y,s,w=150)=>{rect(x,y,w,100,{strokeWidth:2.8});text(s,x+w/2,y+65,48);};
 const dots=(x,y)=>text('...',x,y+65,48);
-highlight(685,95,180,135); highlight(685,345,180,135);   // booking 451, twice
+highlight(685,345,180,135);                              // the repeated booking
 text('page numbers',60,70,56,'start');
 text('page 1',250,180,46,'end');
 box(280,110,'500');box(440,110,'499');dots(645,110);box(700,110,'451');

@@ -130,7 +130,12 @@ import os
 
 token = os.environ.get("MY_TOKEN")
 if token is None:
-    print("MY_TOKEN is not set")
+    raise SystemExit("MY_TOKEN is not set")   # stop here, so nothing is sent
+```
+
+Then put it in a header.
+
+```python
 requests.get(address, headers={"Some-Header": f"value {token}"}, timeout=10)
 ```
 

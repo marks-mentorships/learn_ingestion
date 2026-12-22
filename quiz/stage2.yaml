@@ -62,12 +62,12 @@ questions:
     prompt: "You have 500 bookings and ask for 50 per page. When should a page-number loop stop?"
     options:
       a: "After the page where `page` reaches `total_pages`"
-      b: "As soon as a page holds fewer than 50 bookings"
+      b: "As soon as you hold as many rows as `per_page`"
       c: "After page 1, because `total` already shows the count"
       d: "When the API answers with 401 for the next page"
     answer: a
     explanation: |
-      `total_pages` says how many pages exist. A "page is not full" rule finds no short page here, because 500 is an exact multiple of 50.
+      `total_pages` says how many pages exist. Here that is page 10. If you stop earlier, you lose the rows of the later pages.
     related_item: page_numbers
 
   - id: stage2_06

@@ -62,8 +62,8 @@ questions:
     prompt: "Tuan and An want to write a data contract for bookings. What belongs in it?"
     options:
       a: "The SQL of every chart that Linh reads each week"
-      b: "Fields, types, what must be filled, and what if not"
-      c: "The API key that the pipeline sends with each request"
+      b: "Fields, types, required values, and what happens if not"
+      c: "The secret API key that the pipeline sends with each request"
       d: "The time of day when the warehouse is backed up"
     answer: b
     explanation: |

@@ -12,9 +12,91 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>What data ingestion is</h1>
-<p><em>Placeholder page. The stage 0 builder replaces it, following SPEC.md.</em></p>
-<p><strong>Ingestion</strong> means two steps. <strong>Extract</strong>: get a copy of the data out of its source. <strong>Load</strong>: put that copy in the warehouse.</p>
+<p>Linh, the founder, asks: &ldquo;How many bookings did we have yesterday?&rdquo;</p>
+<p>An, the analyst, knows where the answer is. The bookings are rows in the database of the app that Tuan built. But that database runs the app. A heavy question there makes the app slow for guests.</p>
+<p>So An needs a copy in a second database, made for questions. That database is the <strong>warehouse</strong>. In this course it is a DuckDB file on your computer.</p>
+<p><strong>Ingestion</strong> is how the data gets there. It has two steps, extract and load.</p>
 <p><img alt="Tuan's app database behind the booking API, a CSV sheet and a payments file are extracted, then loaded into raw_bookings in the DuckDB warehouse. After that come stg_bookings and Linh's chart." src="../../images/stage0/what_is_ingestion/01_extract_and_load.png" /></p>
+<h2>Extract</h2>
+<p><strong>Extract</strong> means: get a copy of the data out of its <strong>source</strong>, the system it comes from.</p>
+<p>An has three sources:</p>
+<ul>
+<li>the booking API, which answers with the rows of Tuan&rsquo;s app database</li>
+<li>a CSV file of listings, typed by hand</li>
+<li>one file of payments per day</li>
+</ul>
+<h2>Load</h2>
+<p><strong>Load</strong> means: put that copy into the warehouse.</p>
+<p>Here is booking 44 as the API sends it:</p>
+<pre><code class="language-json">{&quot;id&quot;: 44, &quot;user_id&quot;: 5, &quot;listing_id&quot;: 2, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 2, &quot;amount&quot;: 1240000,
+ &quot;contact&quot;: {&quot;country&quot;: &quot;VN&quot;, &quot;language&quot;: &quot;vi&quot;}, &quot;extras&quot;: [],
+ &quot;created_at&quot;: &quot;2020-01-04T09:30:00Z&quot;, &quot;updated_at&quot;: &quot;2020-01-04T09:30:00Z&quot;}
+</code></pre>
+<p>And here it is after a load into a table named <code>raw_bookings</code>. Your first load keeps only four of the fields:</p>
+<pre><code class="language-text">┌───────┬─────────┬────────────┬─────────────────────┐
+│  id   │ user_id │ listing_id │     created_at      │
+│ int32 │  int32  │   int32    │      timestamp      │
+├───────┼─────────┼────────────┼─────────────────────┤
+│    44 │       5 │          2 │ 2020-01-04 09:30:00 │
+└───────┴─────────┴────────────┴─────────────────────┘
+</code></pre>
+<h2>ETL and ELT</h2>
+<p>To <strong>transform</strong> data is to change it into the shape people need, such as real types and clear names. The order of the steps gives two names:</p>
+<ul>
+<li><strong>ETL</strong>: extract, transform, load. You change the data before it reaches the warehouse.</li>
+<li><strong>ELT</strong>: extract, load, transform. You load first and change the data inside the warehouse.</li>
+</ul>
+<p>This course loads first. A table with the data as the source sent it is a <strong>raw</strong> table, and its name starts with <code>raw_</code>. A cleaned table made from it is a <strong>staging</strong> table, and its name starts with <code>stg_</code>.</p>
+<p>Why keep the raw copy? Suppose your transformation has a mistake. You fix it and run it again on the raw rows. You do not ask the source again. The source may no longer hold the old values.</p>
+<h2>What makes it hard</h2>
+<p>Copying three rows is easy. Doing it every day is not:</p>
+<ul>
+<li>The API gives a long list in parts, called pages (stage 2).</li>
+<li>Requests fail (stage 3).</li>
+<li>You want only the rows that changed (stage 4).</li>
+<li>A job runs twice and must not double anything (stage 5).</li>
+<li>The source changes its shape (stage 6).</li>
+</ul>
+<h2>DuckDB from Python</h2>
+<p>You need four calls for the first load. This example uses a small table of cities:</p>
+<pre><code class="language-python">import duckdb
+
+conn = duckdb.connect()   # no file name: a database in memory
+conn.execute(&quot;CREATE TABLE IF NOT EXISTS cities (id INTEGER, name VARCHAR)&quot;)
+conn.executemany(&quot;INSERT INTO cities VALUES (?, ?)&quot;, [[1, &quot;Hanoi&quot;], [2, &quot;Da Nang&quot;]])
+
+print(conn.execute(&quot;SELECT count(*) FROM cities&quot;).fetchone())
+print(conn.execute(&quot;SELECT * FROM cities ORDER BY id&quot;).fetchall())
+</code></pre>
+<pre><code class="language-text">(2,)
+[(1, 'Hanoi'), (2, 'Da Nang')]
+</code></pre>
+<ul>
+<li><code>conn.execute(sql)</code> runs one statement.</li>
+<li><code>conn.executemany(sql, list_of_rows)</code> runs the statement once per row. Each <code>?</code> takes one value of the row, in order. The list must not be empty.</li>
+<li><code>.fetchone()</code> returns the first result row as a tuple. So a count is <code>.fetchone()[0]</code>.</li>
+<li><code>.fetchall()</code> returns all result rows as a list of tuples.</li>
+</ul>
+<p><code>IF NOT EXISTS</code> matters on the second run. A plain <code>CREATE TABLE</code> fails when the table is already there:</p>
+<pre><code class="language-text">Catalog Error: Table with name &quot;cities&quot; already exists!
+</code></pre>
+<p>With <code>IF NOT EXISTS</code>, DuckDB keeps the table and its rows, and goes on. An insert after it adds rows again. It does not check whether they are already there. Stage 5 fixes that.</p>
+<h2>Setup</h2>
+<p>Run this once in your own terminal tab, inside <code>~/learn_ingestion</code>, with the environment active:</p>
+<pre><code class="language-bash">ingestion-learn doctor
+</code></pre>
+<pre><code class="language-text">PASS  Python 3.11 or newer (found 3.13.15)
+PASS  uv is installed
+PASS  port 8765 is free
+PASS  `curl` is on your PATH
+</code></pre>
+<p>Your Python version number can differ. A line that does not say <code>PASS</code> names what to fix.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Leaving out <code>IF NOT EXISTS</code>. The first run works and the second one fails.</li>
+<li>Writing values into the SQL text with an f-string. Use <code>?</code> and pass the values. Quotes and dates then arrive correctly.</li>
+<li>Running <code>doctor</code> while the booking API is running. The port check fails, because the API uses port 8765.</li>
+</ul>
 <p>Press <code>n</code> to move on.</p>
 </body>
 </html>

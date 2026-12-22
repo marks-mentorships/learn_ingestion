@@ -1,0 +1,113 @@
+topic: stage0_setup_and_first_contact
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An's script has fetched all bookings from the API into a Python list, then stops. Which step is still missing?"
+    options:
+      a: "Loading: put the rows into the warehouse"
+      b: "Extracting: get a copy of the rows out of the source"
+      c: "Charting: draw the number of bookings per day for Linh"
+      d: "Deleting: remove the rows from Tuan's app database"
+    answer: a
+    explanation: |
+      Fetching the rows is the extract step. The load step puts the copy into the warehouse. A list in memory is gone when the script ends.
+    related_item: what_is_ingestion
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A pipeline copies bookings into `raw_bookings` as the API sent them. SQL in the warehouse then builds `stg_bookings`. What is this order called?"
+    options:
+      a: "ETL, transform before the load"
+      b: "ELT, load first and then transform"
+      c: "Backfill, loading an old period again"
+      d: "Upsert, update or insert by key"
+    answer: b
+    explanation: |
+      The rows are loaded first and transformed inside the warehouse. That is ELT. In ETL, the data is changed before it reaches the warehouse.
+    related_item: what_is_ingestion
+
+  - id: stage0_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You find a mistake in the SQL that builds `stg_bookings`. You kept `raw_bookings`. What can you do?"
+    options:
+      a: "Ask Tuan to change the app so that it matches your SQL"
+      b: "Fetch every booking from the API again before any fix"
+      c: "Fix the SQL and run it again on the raw rows"
+      d: "Nothing, because a transformation cannot run twice"
+    answer: c
+    explanation: |
+      The raw table holds the data as the source sent it. You redo the transformation from it, without asking the source again. The source may no longer hold the old values.
+    related_item: what_is_ingestion
+
+  - id: stage0_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Linh wants a query that reads every booking ever made. Why run it in the warehouse and not in the app database?"
+    options:
+      a: "The app database cannot run a query that uses `GROUP BY` or a join"
+      b: "The warehouse is always newer than the database of the app"
+      c: "The warehouse stores every value as text, which is faster to read"
+      d: "A heavy query there can slow the app"
+    answer: d
+    explanation: |
+      The app database serves the guests. The warehouse is a separate database for questions, so a heavy query does not slow the app. The warehouse holds a copy, so it is not newer than the source.
+    related_item: what_is_ingestion
+
+  - id: stage0_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An answer from `/bookings` has 50 rows in `data`, `\"total\": 540` and `\"total_pages\": 11`. What does this tell you?"
+    options:
+      a: "You have all the bookings, spread over 11 lists inside `data`"
+      b: "You have one page, and there are 11 pages in all"
+      c: "The API failed 11 times before it sent this answer"
+      d: "Each of the pages holds 540 bookings, newest first"
+    answer: b
+    explanation: |
+      `data` holds only the current page. `total` counts all bookings, and `total_pages` says how many pages you need: ten full pages of 50 and one page of 40.
+    related_item: the_booking_source
+
+  - id: stage0_06
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A request to `/v2/bookings` answers with status 401. What should you check first?"
+    options:
+      a: "The API key in the `Authorization` header"
+      b: "Whether the server is too busy to answer right now"
+      c: "Whether the path of the request is spelled correctly"
+      d: "Whether you sent too many requests in a short time"
+    answer: a
+    explanation: |
+      401 means there is no valid key. A wrong path gives 404. Too many requests gives 429, and a server that fails gives a 5xx code.
+    related_item: the_booking_source
+
+  - id: stage0_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A load script starts with a plain `CREATE TABLE raw_bookings (...)`. It worked yesterday. What happens when it runs again on the same database file?"
+    options:
+      a: "DuckDB empties the table and then fills it with the new rows"
+      b: "DuckDB skips the statement and the script continues as before"
+      c: "It fails: the table already exists"
+      d: "DuckDB makes a second table with a number after its name"
+    answer: c
+    explanation: |
+      A plain `CREATE TABLE` raises an error when the table is there. With `IF NOT EXISTS`, DuckDB keeps the table and its rows and goes on.
+    related_item: first_load
+
+  - id: stage0_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`/health` answers `{\"status\": \"ok\", \"day\": 2, \"bookings\": 540}`. You want the day 1 data. What do you do?"
+    options:
+      a: "Send the request again with a different API key in the header"
+      b: "Delete the folder `work/` and then send the same request again"
+      c: "Ask for page 1 of `/bookings` instead of the health path"
+      d: "Restart the API without `--day`"
+    answer: d
+    explanation: |
+      The day is chosen when the API starts, and day 1 is the default. Stop it with Ctrl + C and run `python -m source.api`. The folder `work/` holds your warehouse, not the source.
+    related_item: first_request

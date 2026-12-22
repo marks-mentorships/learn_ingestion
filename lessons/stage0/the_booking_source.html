@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The booking API and its four days</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The booking API and its four days</h1>
+<p>Tuan gives An an <strong>API</strong>: a way for one program to ask another for data. You send an HTTP request and get JSON back. In this course the API is a small program in the repo. It runs on your computer and needs no internet.</p>
+<h2>Three terminals</h2>
+<p>Use three terminal tabs:</p>
+<ol>
+<li><strong>The course</strong>: <code>ingestion-learn</code> runs here.</li>
+<li><strong>The API</strong>: it keeps running.</li>
+<li><strong>Your commands</strong>: <code>curl</code>, <code>python</code> and queries.</li>
+</ol>
+<p><strong>Mac:</strong> <strong>Cmd + T</strong> opens a new tab.</p>
+<p><strong>WSL:</strong> <strong>Ctrl + Shift + D</strong> in Windows Terminal duplicates the current Ubuntu tab.</p>
+<p>In each new tab, run:</p>
+<pre><code class="language-bash">cd ~/learn_ingestion
+source .venv/bin/activate
+</code></pre>
+<p><img alt="Three terminal windows: the course, the API started with python -m source.api, and your commands. An HTTP request goes from the third window to the API, and SQL goes from it to the file work/warehouse.duckdb." src="../../images/stage0/the_booking_source/01_three_terminals.png" /></p>
+<h2>Start it and ask</h2>
+<p>In tab 2:</p>
+<pre><code class="language-bash">python -m source.api
+</code></pre>
+<pre><code class="language-text">Booking API, day 1: http://127.0.0.1:8765  (Ctrl + C stops it)
+</code></pre>
+<p>In tab 3, ask whether it is up. <code>curl</code> sends a request and prints the answer. <code>-s</code> hides the progress bar.</p>
+<pre><code class="language-bash">curl -s http://127.0.0.1:8765/health
+</code></pre>
+<pre><code class="language-json">{&quot;status&quot;: &quot;ok&quot;, &quot;day&quot;: 1, &quot;bookings&quot;: 500}
+</code></pre>
+<h2>The four paths</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/health</code></td>
+<td>the status, the day and the number of bookings</td>
+</tr>
+<tr>
+<td><code>/bookings</code></td>
+<td>bookings by page number, newest first</td>
+</tr>
+<tr>
+<td><code>/v2/bookings</code></td>
+<td>bookings by page cursor, oldest change first. Needs a key</td>
+</tr>
+<tr>
+<td><code>/v2/bookings/ids</code></td>
+<td>every id that exists now. Needs a key</td>
+</tr>
+</tbody>
+</table>
+<h2>Read an answer</h2>
+<p>Ask for one booking per page:</p>
+<pre><code class="language-bash">curl -s &quot;http://127.0.0.1:8765/bookings?page=1&amp;per_page=1&quot;
+</code></pre>
+<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 500, &quot;user_id&quot;: 8, &quot;listing_id&quot;: 7, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3, &quot;amount&quot;: 1830000, &quot;contact&quot;: {&quot;country&quot;: &quot;VN&quot;, &quot;language&quot;: &quot;vi&quot;}, &quot;extras&quot;: [{&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}], &quot;created_at&quot;: &quot;2020-01-10T17:30:00Z&quot;, &quot;updated_at&quot;: &quot;2020-01-10T23:59:30Z&quot;}], &quot;page&quot;: 1, &quot;per_page&quot;: 1, &quot;total&quot;: 500, &quot;total_pages&quot;: 500}
+</code></pre>
+<ul>
+<li><code>data</code> is the list of bookings on this page.</li>
+<li><code>page</code> and <code>per_page</code> repeat what you asked for. A page holds at most 100 bookings.</li>
+<li><code>total</code> is the number of bookings in the source.</li>
+<li><code>total_pages</code> is how many pages you need at this page size.</li>
+</ul>
+<p>Keep the quotes around the address. Without them, the shell reads <code>?</code> and <code>&amp;</code> as its own signs.</p>
+<h2>The key</h2>
+<p>The <code>/v2</code> paths need an <strong>API key</strong>, a secret text that tells the API who is asking. You send it in a header. The key of this practice API is <code>learn-key</code>.</p>
+<pre><code class="language-bash">curl -s -H &quot;Authorization: Bearer learn-key&quot; &quot;http://127.0.0.1:8765/v2/bookings?limit=1&quot;
+</code></pre>
+<pre><code class="language-json">{&quot;data&quot;: [{&quot;id&quot;: 1, &quot;user_id&quot;: 7, &quot;listing_id&quot;: 5, &quot;status&quot;: &quot;paid&quot;, &quot;nights&quot;: 3, &quot;amount&quot;: 3180000, &quot;contact&quot;: {&quot;country&quot;: &quot;US&quot;, &quot;language&quot;: &quot;en&quot;}, &quot;extras&quot;: [{&quot;code&quot;: &quot;breakfast&quot;, &quot;price&quot;: 80000}, {&quot;code&quot;: &quot;airport_pickup&quot;, &quot;price&quot;: 250000}, {&quot;code&quot;: &quot;motorbike&quot;, &quot;price&quot;: 150000}], &quot;created_at&quot;: &quot;2019-12-30T00:30:00Z&quot;, &quot;updated_at&quot;: &quot;2019-12-30T00:30:00Z&quot;}], &quot;next_cursor&quot;: &quot;MjAxOS0xMi0zMFQwMDozMDowMFp8MQ==&quot;}
+</code></pre>
+<p>Without the right key, the API answers with the <strong>status code</strong> 401. A status code is the number that says how a request went. 200 is success. 401 means no valid key.</p>
+<p><code>next_cursor</code> is the <strong>page cursor</strong>: you send it back to get the next page. Stage 2 uses it.</p>
+<h2>Days</h2>
+<p>The source changes over time, like a real one. You choose the day when you start the API. Stop it with <strong>Ctrl + C</strong>, then start it again:</p>
+<pre><code class="language-bash">python -m source.api --day 2
+</code></pre>
+<p>This is the same source one day later.</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Date</th>
+<th>Bookings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (default)</td>
+<td>2020-01-10</td>
+<td>500</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2020-01-11</td>
+<td>540</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2020-01-12</td>
+<td>567</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2020-01-13</td>
+<td>587</td>
+</tr>
+</tbody>
+</table>
+<p>New bookings arrive and some rows change. Not sure which day is running? Ask <code>/health</code>. The exercises in this stage use day 1.</p>
+<h2>The files</h2>
+<p>An&rsquo;s other two sources are files in <code>data/files</code>:</p>
+<ul>
+<li><code>listings.csv</code>: 12 listings, typed by hand</li>
+<li><code>payments_2020-01-10.jsonl</code>, <code>payments_2020-01-11.jsonl</code> and <code>payments_2020-01-12.jsonl</code>: one payment per line</li>
+</ul>
+<p>Stage 1 loads them.</p>
+<h2>Your warehouse</h2>
+<p>Your warehouse is one file, <code>work/warehouse.duckdb</code>. Query it with:</p>
+<pre><code class="language-bash">python -m source.warehouse &quot;SHOW TABLES&quot;
+</code></pre>
+<p>Before your first load, the file does not exist. The command says so and uses an empty database:</p>
+<pre><code class="language-text">/Users/an/learn_ingestion/work/warehouse.duckdb does not exist yet, so this runs on an empty database.
+┌─────────┐
+│  name   │
+│ varchar │
+└─────────┘
+  0 rows 
+</code></pre>
+<p>The start of the path is your own home folder.</p>
+<p>DuckDB allows one writing program at a time. A second program that opens the file fails with <code>Could not set lock on file</code>. Close the first one, then run the command again.</p>
+<p>The checks start their own API and use their own database. Nothing you do in <code>work/</code> can break them.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Running <code>curl</code> in the tab where the API runs. That tab is busy. Use another one.</li>
+<li>Starting the API twice. The second one stops with <code>Could not use port 8765: ... Stop the other program or pass --port 8766.</code></li>
+<li>Seeing <code>curl</code> print nothing. With <code>-s</code> it is silent when nothing answers. Check that the API is still running.</li>
+<li>Leaving the API on day 2 and wondering why the counts differ. Restart it without <code>--day</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -54,7 +54,7 @@ A **paginator** tells dlt how to get the next page. `data_selector` is the field
 
 ![Four parts of the config, auth, paginator, data_selector and incremental, each pointing at the part of the request or the answer that it describes.](../../images/stage7/dlt_sources_and_contracts/01_config_to_api.png)
 
-This replaces your page loop, your retries and your state. dlt's HTTP client retries `429` and every `5xx` status, up to 5 attempts in total, and it waits as long as `Retry-After` says.
+This replaces your page loop, your retries and your state. dlt's HTTP client retries `429` and every `5xx` status, up to 5 attempts in total, and it waits as long as `Retry-After` says (at most 5 minutes).
 
 dlt can often guess the paginator and the data field. Write them down anyway. A guess can change when the answer changes.
 

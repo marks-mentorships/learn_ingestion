@@ -8,7 +8,9 @@ TASK: finish bookings_config(base_url, api_key). The parts to fill in:
   and you send it back as the parameter cursor.
 - data_selector: the field of the answer that holds the rows.
 - incremental: the cursor field is updated_at, and the first run starts at
-  "2019-01-01T00:00:00Z". params already sends the saved value as updated_since.
+  "2019-01-01T00:00:00Z".
+- params: also send updated_since. dlt puts the saved value where you write
+  "{incremental.start_value}".
 """
 
 import dlt

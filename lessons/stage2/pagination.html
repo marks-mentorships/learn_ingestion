@@ -80,7 +80,9 @@ os.replace(tmp, path)                              # rename in one step
 <h2>Try a busy source</h2>
 <p>Do this after the <code>page_numbers</code> exercise. Stop the API with <code>Ctrl + C</code> and start it with <code>--busy</code>. A new booking now arrives after each <code>/bookings</code> page.</p>
 <pre><code class="language-bash">python -m source.api --busy
-python -m exercises.stage2.page_numbers      # in another terminal
+</code></pre>
+<p>In another tab, run your exercise:</p>
+<pre><code class="language-bash">python -m exercises.stage2.page_numbers
 </code></pre>
 <pre><code class="language-text">510 rows, 500 different bookings
 </code></pre>

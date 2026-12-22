@@ -82,13 +82,13 @@ conn.execute(&quot;COMMIT&quot;)
 </ul>
 <p>The exercises from this stage on use <code>source/client.py</code> to call the API. Its <code>fetch_bookings(base_url)</code> returns every booking as a list. These two files also contain answers to some exercises. That is on purpose, so you can go on if you skipped one.</p>
 <h2>Run it yourself</h2>
-<p>Start the API in a second terminal tab, in <code>~/learn_ingestion</code> with the environment active. To open the tab:</p>
+<p>Start the API in the second tab, in <code>~/learn_ingestion</code> with the environment active. If that tab is not open yet:</p>
 <p><strong>Mac:</strong> press Cmd + T.</p>
 <p><strong>WSL:</strong> press Ctrl + Shift + D.</p>
 <p>Then run:</p>
 <pre><code class="language-bash">python -m source.api --day 1
 </code></pre>
-<p>After you finish the exercise, run it in your first tab:</p>
+<p>After you finish the exercise, run it in the tab for your own commands:</p>
 <pre><code class="language-bash">python -m exercises.stage4.full_refresh
 </code></pre>
 <pre><code class="language-text">500 rows in raw_bookings

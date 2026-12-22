@@ -87,7 +87,7 @@ questions:
   - id: stage1_07
     difficulty: hard
     type: multiple_choice
-    prompt: "An's computer is in Hanoi (UTC+7). `paid_at` is `2020-01-10T23:59:30Z`. What does `CAST(paid_at AS TIMESTAMP)` give?"
+    prompt: "An's computer is in Hanoi (UTC+7). `read_json` gave `paid_at` the type `TIMESTAMP WITH TIME ZONE`, and one value is `2020-01-10T23:59:30Z`. What does `CAST(paid_at AS TIMESTAMP)` give?"
     options:
       a: "`2020-01-10 23:59:30`, the UTC time"
       b: "`2020-01-10 16:59:30`, seven hours back"

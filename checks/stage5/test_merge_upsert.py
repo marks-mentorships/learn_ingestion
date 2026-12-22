@@ -46,3 +46,10 @@ def test_old_batch_does_not_win(conn):
     newest = state(table)
     merge(table, load_day(1))
     assert state(table) == newest, "Replaying day 1 undid newer changes. Update only when s.updated_at >= t.updated_at."
+
+
+def test_same_time_is_not_older(conn):
+    table = prepare(conn)
+    merge(table, [{**load_day(1)[43], "amount": 1_300_000}])
+    amount = table.execute("SELECT amount FROM bookings WHERE id = 44").fetchone()[0]
+    assert amount == 1_300_000, "Booking 44 came again with the same updated_at and a new amount. Use >=, not >, and update amount too."

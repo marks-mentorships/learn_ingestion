@@ -81,11 +81,13 @@ The course runs in one terminal tab. When a task asks you to start the API, open
 
 ### The booking API
 
-```bash
-python -m source.api              # day 1, on http://127.0.0.1:8765
-python -m source.api --day 2      # the same source, one day later
-python -m source.api --flaky      # some requests fail, as in real life
-```
+| Command | What it starts |
+| --- | --- |
+| `python -m source.api` | day 1, on `http://127.0.0.1:8765` |
+| `python -m source.api --day 2` | the same source, one day later |
+| `python -m source.api --flaky` | the same, but some requests fail, as in real life |
+
+One API runs at a time. Stop it with **Ctrl + C** before you start the next one.
 
 Look into your own warehouse at any time:
 

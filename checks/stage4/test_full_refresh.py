@@ -33,7 +33,37 @@ def test_failed_load_keeps_the_old_table(conn):
     call(module.full_refresh, conn, load_day(1))
     with pytest.raises(ConnectionError):
         call(module.full_refresh, conn, broken_rows())
+        pytest.fail("`rows` raised an error, but full_refresh hid it. Let it go up.")
     assert len(ids(conn)) == 500, "The new load failed halfway and the old rows are gone. Fill a new table first, then swap."
+
+
+class BreaksAtRename:
+    """The connection, but the RENAME of the swap fails."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __getattr__(self, name):
+        return getattr(self.conn, name)
+
+    def execute(self, sql, *args):
+        if "RENAME" in str(sql).upper():
+            raise duckdb.Error("simulated failure")
+        return self.conn.execute(sql, *args)
+
+
+def test_swap_is_one_transaction(conn):
+    call(module.full_refresh, conn, load_day(1))
+    try:
+        call(module.full_refresh, BreaksAtRename(conn), load_day(3))
+    except duckdb.Error:
+        pass
+    try:
+        conn.execute("ROLLBACK")
+    except duckdb.Error:
+        pass  # no open transaction
+    found = conn.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'raw_bookings'").fetchone()[0]
+    assert found == 1, "The swap stopped halfway and raw_bookings is gone. Put DROP and RENAME between BEGIN and COMMIT."
 
 
 def test_works_again_after_a_failure(conn):

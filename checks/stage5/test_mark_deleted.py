@@ -33,8 +33,9 @@ def test_no_row_is_removed(table):
 
 def test_a_booking_can_come_back(table):
     call(module.mark_deleted, table, IDS)
-    call(module.mark_deleted, table, IDS + [77])
+    n = call(module.mark_deleted, table, IDS + [77])
     assert deleted(table) == [305, 460], "Booking 77 is in the source again, so is_deleted should be false."
+    assert n == 2, f"Two bookings are marked now, but you returned {n}. Count the marked rows in the table."
 
 
 def test_refuses_an_empty_list(table):

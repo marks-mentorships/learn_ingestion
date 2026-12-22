@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -26,6 +27,7 @@ def test_failed_run_leaves_no_file(tmp_path):
     path = tmp_path / "bookings.jsonl"
     with pytest.raises(ConnectionError):
         call(module.land_rows, broken_rows(), path)
+        pytest.fail("`rows` raised an error, but land_rows hid it. Let it go up.")
     assert not path.exists(), "The rows stopped halfway, but the file is there. Write to a .tmp file first."
 
 
@@ -35,3 +37,12 @@ def test_failed_run_keeps_the_old_file(tmp_path):
     with pytest.raises(ConnectionError):
         call(module.land_rows, broken_rows(), path)
     assert path.read_text() == "old\n", "A failed run changed the old file. Replace it only at the end with os.replace()."
+
+
+def test_moves_the_tmp_file(tmp_path, monkeypatch):
+    path, moved = tmp_path / "bookings.jsonl", []
+    for name in ("replace", "rename"):
+        real = getattr(os, name)
+        monkeypatch.setattr(os, name, lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1])
+    call(module.land_rows, iter(ROWS), path)
+    assert moved == [(f"{path}.tmp", str(path))], "Write to bookings.jsonl.tmp, then move that file to `path` with os.replace."

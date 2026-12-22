@@ -7,6 +7,7 @@ module = load_exercise("stage7.dlt_incremental")
 
 def run(tmp_path, server):
     call(module.run_pipeline, server.url, str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
+    assert (tmp_path / "pipelines" / "bookings_incremental").is_dir(), "Pass pipeline_name=\"bookings_incremental\" and pipelines_dir=pipelines_dir to dlt.pipeline."
     with duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True) as conn:
         return conn.execute("SELECT count(*), count(DISTINCT id), count(*) FILTER (WHERE id = 501) FROM raw.bookings").fetchone()
 

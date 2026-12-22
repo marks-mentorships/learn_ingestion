@@ -19,7 +19,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <ul>
 <li><strong>Your own script.</strong> You control every line. You also repair every line.</li>
 <li><strong>A library</strong> such as dlt. You still write Python and run it yourself. It handles much of the loading, state and schema work.</li>
-<li><strong>A platform you host</strong>, such as Airbyte. It has many connectors and a screen to set them up. You run the servers.</li>
+<li><strong>A platform you host</strong>, such as Airbyte. It has many connectors and a screen to set them up. You run the servers. (Airbyte also sells a version that it hosts for you.)</li>
 <li><strong>A paid service</strong> such as Fivetran. The company runs the connectors. You pay for it.</li>
 </ul>
 <h2>Questions that decide</h2>
@@ -70,7 +70,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>Learn these seven words with a booking for each:</p>
 <ul>
 <li><strong>cursor</strong>: <code>updated_at</code> shows that booking 401 changed. The API also has a page cursor, <code>next_cursor</code>, which is a different thing.</li>
-<li><strong>watermark</strong>: the newest <code>updated_at</code> loaded. Booking 501 shares its time with another, so a tie at the watermark matters.</li>
+<li><strong>watermark</strong>: the newest <code>updated_at</code> loaded. Booking 501 has the same time as bookings 498, 499 and 500, so a tie at the watermark matters.</li>
 <li><strong>state</strong>: the saved watermark. It lives in the warehouse and moves in the same transaction as the rows.</li>
 <li><strong>idempotent</strong>: run day 3 twice and booking 44 is still one row.</li>
 <li><strong>late data</strong>: bookings 121 and 122 arrive with a time before the watermark.</li>
@@ -96,6 +96,7 @@ quarantined 583 listing_id is empty
 quarantined 588 amount is not a number: 'n/a'
 {'fetched': 24, 'total': 587, 'deleted': 3}
 </code></pre>
+<p>The reasons are the texts your own <code>split_rows</code> writes, so yours can differ.</p>
 <p>Without the second change there is no error, but every new booking gets an empty <code>nights</code>. That is why drift needs a check. The new <code>channel</code> field is still not stored. Printed rows are also gone once the lookback passes them, so a real pipeline writes them to a quarantine table.</p>
 <h2>Where to go next</h2>
 <p>The next course is data modeling. It starts from raw tables like the ones you can now build, and shapes them for analysis.</p>

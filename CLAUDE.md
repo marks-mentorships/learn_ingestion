@@ -41,6 +41,7 @@ Scaffolds, solutions and checks are in `SPEC.md` as complete, tested files. The 
 
 - Short, plain sentences. Active voice. One idea per sentence. Bold a term the first time you define it.
 - Show the code or command, then say what each part does in a short list.
+- In lessons and the README, no `# comment` after a command in a `bash` block. zsh, the Mac shell, passes it to the command as arguments.
 - Show real output. Run it and paste what you see. The API, the days and the data are fixed, so learners see the same numbers.
 - The cast is the one from the learn-data comic. **An** is the analyst and builds the pipeline. **Tuan** is the engineer who owns the app and its API. **Linh** is the founder who asks for numbers. Do not use Sam, Priya, Diego or Mei from the git course.
 - Use the planted bookings as examples, by number: 44 (the comic), 501 (the tie), 401 (an update), 121 and 122 (late), 77 (deleted), 571 (new shape), 575 and 577 (`amount` as text).
@@ -168,4 +169,4 @@ uv run ingestion-learn lint               # curriculum and files agree
 - Use your own database file for trial runs. Everything in `work/` is shared, and DuckDB allows one writing program at a time.
 - Do not start the API on port 8765 while another agent may be using it. Pass `--port`.
 - Do not commit or push unless your task says so.
-- Link only to public repos. `learn_dbt`, `learn_airflow` and `learn_spark` are private: name no link to them.
+- Link only to public repos. Some courses of this series are private: open a link without signing in before you add it.

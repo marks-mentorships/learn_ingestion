@@ -13,7 +13,12 @@ def prepare(tmp_path):
     def run(rows):
         call(module.load_bookings, rows, str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
 
-    run(load_day(3))
+    stopped = False
+    try:
+        run(load_day(3))
+    except PipelineStepFailed:
+        stopped = True
+    assert not stopped, "The first load was stopped. Set tables to evolve, so dlt may create the table."
     run.query = lambda sql: duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True).execute(sql).fetchall()
     return run
 
@@ -33,6 +38,6 @@ def test_changed_type_stops_the_load(tmp_path):
     load = prepare(tmp_path)
     with pytest.raises(PipelineStepFailed):
         load([NEW[577]])
-        pytest.fail("Booking 577 has the amount n/a and was loaded. Set data_type to freeze.")
+        pytest.fail("Booking 577 has the amount n/a, but the load did not stop. Set data_type to freeze.")
     names = {r[0] for r in load.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'bookings'")}
     assert "amount__v_text" not in names, "dlt made an amount__v_text column. Set data_type to freeze."

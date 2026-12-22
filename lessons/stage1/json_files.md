@@ -87,7 +87,7 @@ Your `paid_at` and `plain_cast` columns may differ from these. The `utc` column 
 
 ## Many files at once
 
-A `*` in the path matches any text, so one `read_json` reads all three days. `filename = true` adds a column named `filename` with the file each row came from.
+A `*` in the path matches any text, so one `read_json` reads all three days. `filename = true` adds a column named `filename` with the file each row came from. DuckDB 2.0 also knows `filename` when you leave the option out, but `SELECT *` then does not show it. Write the option, so the reader sees where the column comes from.
 
 ```bash
 python -m source.warehouse "SELECT filename, count(*) AS payments, now() AS loaded_at FROM read_json('data/files/payments_*.jsonl', format = 'newline_delimited', filename = true) GROUP BY filename ORDER BY filename"
@@ -129,6 +129,6 @@ Write your SQL between the triple quotes, save, and press `v` to check.
 - Using `CAST(paid_at AS TIMESTAMP)`. It gives your local time, not UTC.
 - Writing `method_type` to read the field. The field is `method.type`; `method_type` is the new name after `AS`.
 - Typing one file name when the task asks for all three. Use `*`.
-- Forgetting `filename = true`, so there is no `filename` column to rename.
+- Leaving out the source file. When an amount is wrong, nobody knows which file to open.
 
 Press `n` and do the exercise.

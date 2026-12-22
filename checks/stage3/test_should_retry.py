@@ -9,8 +9,8 @@ def test_retries_temporary_failures():
 
 
 def test_does_not_retry_our_mistakes():
-    wrong = [s for s in (400, 401, 403, 404, 422) if call(module.should_retry, s) is not False]
-    assert not wrong, f"Sending the same request again cannot fix these, so return False: {wrong}"
+    wrong = [s for s in (400, 401, 403, 404, 422, 501) if call(module.should_retry, s) is not False]
+    assert not wrong, f"These are not in the list of the task, so return False: {wrong}"
 
 
 def test_does_not_retry_success():

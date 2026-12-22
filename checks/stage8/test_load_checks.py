@@ -17,8 +17,8 @@ def table(conn):
     return conn
 
 
-def failed(conn, source_count=567, now=NOW):
-    return call(module.failed_checks, conn, source_count, now)
+def failed(conn, source_count=567, now=NOW, **kwargs):
+    return call(module.failed_checks, conn, source_count, now, **kwargs)
 
 
 def test_good_load(table):
@@ -41,8 +41,9 @@ def test_empty_listing(table):
 
 def test_old_data(table):
     assert failed(table, now=datetime(2020, 1, 15)) == ["fresh"], "The newest row is 2 days old. Return [\"fresh\"]."
+    assert failed(table, now=datetime(2020, 1, 15), max_age_hours=72) == [], "With max_age_hours=72, 2 days is fresh enough. Use the argument."
 
 
 def test_empty_table(table):
     table.execute("DELETE FROM bookings")
-    assert set(failed(table) or []) == {"row_count", "fresh"}, "An empty table fails row_count and fresh. max() gives None there."
+    assert failed(table) == ["row_count", "fresh"], "An empty table fails row_count and fresh, in that order. max() gives None there."

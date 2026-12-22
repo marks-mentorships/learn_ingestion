@@ -10,7 +10,7 @@ A **connector** is ready code that reads one kind of source.
 
 - **Your own script.** You control every line. You also repair every line.
 - **A library** such as dlt. You still write Python and run it yourself. It handles much of the loading, state and schema work.
-- **A platform you host**, such as Airbyte. It has many connectors and a screen to set them up. You run the servers.
+- **A platform you host**, such as Airbyte. It has many connectors and a screen to set them up. You run the servers. (Airbyte also sells a version that it hosts for you.)
 - **A paid service** such as Fivetran. The company runs the connectors. You pay for it.
 
 ## Questions that decide
@@ -44,7 +44,7 @@ No tool knows your data. With every option you still decide:
 Learn these seven words with a booking for each:
 
 - **cursor**: `updated_at` shows that booking 401 changed. The API also has a page cursor, `next_cursor`, which is a different thing.
-- **watermark**: the newest `updated_at` loaded. Booking 501 shares its time with another, so a tie at the watermark matters.
+- **watermark**: the newest `updated_at` loaded. Booking 501 has the same time as bookings 498, 499 and 500, so a tie at the watermark matters.
 - **state**: the saved watermark. It lives in the warehouse and moves in the same transaction as the rows.
 - **idempotent**: run day 3 twice and booking 44 is still one row.
 - **late data**: bookings 121 and 122 arrive with a time before the watermark.
@@ -80,6 +80,8 @@ quarantined 583 listing_id is empty
 quarantined 588 amount is not a number: 'n/a'
 {'fetched': 24, 'total': 587, 'deleted': 3}
 ```
+
+The reasons are the texts your own `split_rows` writes, so yours can differ.
 
 Without the second change there is no error, but every new booking gets an empty `nights`. That is why drift needs a check. The new `channel` field is still not stored. Printed rows are also gone once the lookback passes them, so a real pipeline writes them to a quarantine table.
 

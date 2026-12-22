@@ -31,3 +31,9 @@ def test_channel_default(conn):
     view = prepare(conn)
     n = view.execute("SELECT count(*) FROM stg_bookings WHERE channel = 'unknown'").fetchone()[0]
     assert n == 567, f"{n} bookings have the channel 'unknown', expected the 567 from before the change."
+
+
+def test_it_is_a_view(conn):
+    view = prepare(conn)
+    n = view.execute("SELECT count(*) FROM duckdb_views() WHERE view_name = 'stg_bookings'").fetchone()[0]
+    assert n == 1, "stg_bookings is a table. Use CREATE OR REPLACE VIEW, so it always shows the raw rows of now."

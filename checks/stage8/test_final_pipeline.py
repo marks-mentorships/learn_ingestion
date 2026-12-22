@@ -37,7 +37,7 @@ def test_warehouse_matches_the_source(pipeline):
     got = dict(pipeline.query("SELECT id, status FROM bookings WHERE NOT is_deleted"))
     want = {r["id"]: r["status"] for r in load_day(3)}
     wrong = sorted(i for i in want.keys() | got.keys() if want.get(i) != got.get(i))
-    assert not wrong, f"These bookings differ from the source: {wrong[:5]}. 121 and 122 came late: use a lookback of 3 hours."
+    assert not wrong, f"These bookings differ from the source: {wrong[:5]}. 121 and 122 came late (look back 3 hours). 77, 305 and 460 were deleted (mark them)."
 
 
 def test_only_changes_are_fetched(pipeline):
@@ -47,6 +47,31 @@ def test_only_changes_are_fetched(pipeline):
     asked = [r["params"] for r in pipeline.server.requests[before:] if r["path"] == "/v2/bookings"]
     assert asked and asked[0].get("updated_since"), "The second run asked for everything. Read the saved watermark."
     assert second["fetched"] < 100, f"The second run fetched {second['fetched']} rows. Only changes and the lookback should come."
+
+
+def test_bookings_before_ids(pipeline):
+    pipeline(1)
+    paths = [r["path"] for r in pipeline.server.requests]
+    assert paths[-1] == "/v2/bookings/ids", "Fetch the bookings first and the list of ids last."
+
+
+def test_failed_run_saves_nothing(pipeline, monkeypatch):
+    pipeline(1)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(module, "write_state", broken)
+    with pytest.raises(RuntimeError):
+        pipeline(2)
+        pytest.fail("Saving the watermark failed, but run() returned normally. Raise the error again after ROLLBACK.")
+    rows = None
+    try:
+        rows = pipeline.query("SELECT count(*) FROM bookings")[0][0]
+    except duckdb.Error:
+        pass
+    assert rows is not None, "The database is still open after a failed run. Close the connection in finally."
+    assert rows == 500, "Saving the watermark failed, but the new rows stayed. Put both in one transaction."
 
 
 def test_running_a_day_twice(pipeline):

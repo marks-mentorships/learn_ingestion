@@ -104,7 +104,12 @@ Do this after the `page_numbers` exercise. Stop the API with `Ctrl + C` and star
 
 ```bash
 python -m source.api --busy
-python -m exercises.stage2.page_numbers      # in another terminal
+```
+
+In another tab, run your exercise:
+
+```bash
+python -m exercises.stage2.page_numbers
 ```
 
 ```text

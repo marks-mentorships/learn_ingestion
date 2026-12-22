@@ -100,7 +100,7 @@ The exercises from this stage on use `source/client.py` to call the API. Its `fe
 
 ## Run it yourself
 
-Start the API in a second terminal tab, in `~/learn_ingestion` with the environment active. To open the tab:
+Start the API in the second tab, in `~/learn_ingestion` with the environment active. If that tab is not open yet:
 
 **Mac:** press Cmd + T.
 
@@ -112,7 +112,7 @@ Then run:
 python -m source.api --day 1
 ```
 
-After you finish the exercise, run it in your first tab:
+After you finish the exercise, run it in the tab for your own commands:
 
 ```bash
 python -m exercises.stage4.full_refresh

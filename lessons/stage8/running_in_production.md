@@ -21,7 +21,7 @@ python -c "raise ValueError('boom')" 2>/dev/null; echo $?
 - `$?` is the exit code of the last command.
 - `2>/dev/null` hides the error text, so only the number shows.
 
-Airflow marks a task as failed when the exit code says so. cron only starts the command and mails you what it prints. Either way, **never swallow an error**. A `try` that only prints and carries on ends with exit code 0, and everyone thinks the load worked.
+Airflow marks a task as failed when the exit code says so. cron only starts the command and mails you what it prints, if mail is set up on that computer. Either way, **never swallow an error**. A `try` that only prints and carries on ends with exit code 0, and everyone thinks the load worked.
 
 ![Seven days of runs. The Wednesday run failed, so the watermark stays at Tuesday. The Thursday run reads it and loads Wednesday and Thursday.](../../images/stage8/running_in_production/01_missed_day.png)
 

@@ -2,7 +2,7 @@
 
 The design of the `ingestion-learn` course: what each item teaches, what the learner reads, and how each exercise is checked. Builders work from this file. `CLAUDE.md` holds the writing and file rules.
 
-**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 131 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. The checks also pass with all outside network traffic blocked. The engine is installed as a git dependency (tag `v0.1.1`). Not tested: WSL.
+**Status.** Everything in a code block with a `file=` path was run on 2026-12-22 on macOS with the pinned versions: 146 checks pass on the reference solutions on Python 3.11 to 3.14, and every exercise fails on its untouched scaffold. The checks also pass with all outside network traffic blocked. The engine is installed as a git dependency (tag `v0.1.1`). Not tested: WSL.
 
 ## 1. The course in short
 
@@ -1146,7 +1146,7 @@ def test_types(conn):
     types = {r[0]: r[1] for r in table.execute("DESCRIBE stg_listings").fetchall()}
     want = {"listing_id": "INTEGER", "name": "VARCHAR", "city": "VARCHAR", "district_code": "VARCHAR",
             "commission_pct": "DECIMAL(5,2)"}
-    assert types == want, f"The columns are {types}."
+    assert types == want, f"Expected INTEGER, three times VARCHAR and DECIMAL(5,2). Your columns are {types}."
 
 
 def test_decimal_commas(conn):
@@ -1159,7 +1159,7 @@ def test_bad_values_become_null(conn):
     table = prepare(conn)
     rows = dict(table.execute("SELECT listing_id, commission_pct FROM stg_listings").fetchall())
     assert len(rows) == 12, f"stg_listings has {len(rows)} listings, expected 12. Keep the rows with a bad commission."
-    assert [i for i, v in rows.items() if v is None] == [8, 12], "Only listings 8 (n/a) and 12 (empty) should have a NULL commission."
+    assert sorted(i for i, v in rows.items() if v is None) == [8, 12], "Only listings 8 (n/a) and 12 (empty) should have a NULL commission."
 
 
 def test_leading_zeros_stay(conn):
@@ -1317,7 +1317,7 @@ FROM read_json('data/files/payments_*.jsonl', format = 'newline_delimited', file
 """
 ```
 
-**Pass.** 119 rows with 119 different ids; `source_file` ends in the three dates; `loaded_at` is a timestamp from the last day. **Scaffold fails:** the SQL is empty.
+**Pass.** 119 rows with 119 different ids; `source_file` ends in the three dates; `loaded_at` is a timestamp from the last day. The five column names match. **Scaffold fails:** the SQL is empty.
 
 **Check.**
 
@@ -1338,11 +1338,17 @@ def test_all_files_are_loaded(conn):
     assert n == (119, 119), f"raw_payments has {n[0]} rows, expected 119 from the three files. Use a * in the path."
 
 
+def test_columns(conn):
+    table = prepare(conn)
+    names = [r[0] for r in table.execute("DESCRIBE raw_payments").fetchall()]
+    assert names == ["payment_id", "booking_id", "amount", "source_file", "loaded_at"], f"Columns are {names}. Use the five names of the task."
+
+
 def test_source_file(conn):
     table = prepare(conn)
     files = [r[0] for r in table.execute("SELECT DISTINCT source_file FROM raw_payments ORDER BY 1").fetchall()]
     days = [str(f)[-16:] for f in files]
-    assert days == ["2020-01-10.jsonl", "2020-01-11.jsonl", "2020-01-12.jsonl"], f"source_file holds {files}. Use filename = true."
+    assert days == ["2020-01-10.jsonl", "2020-01-11.jsonl", "2020-01-12.jsonl"], f"source_file holds {files}. Fill it from the filename column."
 
 
 def test_loaded_at(conn):
@@ -1430,7 +1436,6 @@ def fetch_page(base_url: str, page: int = 1, per_page: int = 50) -> list[dict]:
 **Check.**
 
 ```python file=checks/stage2/test_get_one_page.py
-import pytest
 import requests
 
 from checks.conftest import call, load_exercise
@@ -1457,9 +1462,12 @@ def test_sets_a_timeout(api, timeouts):
 
 
 def test_errors_are_raised(api):
-    with pytest.raises(requests.HTTPError):
+    error = None
+    try:
         call(module.fetch_page, api(faults={1: (500, {})}).url)
-        pytest.fail("The API answered 500 and your function returned normally. Call response.raise_for_status().")
+    except Exception as e:
+        error = e
+    assert isinstance(error, requests.HTTPError), "The API answered 500. Call response.raise_for_status() before you read the body."
 ```
 
 **Hints.**
@@ -1636,11 +1644,13 @@ def fetch_all(base_url: str, per_page: int = 50) -> list[dict]:
         page += 1
 ```
 
-**Pass.** 500 rows with 500 ids; also with `per_page=60`, where the last page has 20 rows; at most 11 requests for 10 pages (one extra empty page is allowed). **Scaffold fails:** `NotImplementedError`. A loop that never moves on is stopped after 60 requests with a message.
+**Pass.** 500 rows with 500 ids; also with `per_page=60`, where the last page has 20 rows; at most 11 requests for 10 pages (one extra empty page is allowed). `per_page` is sent, every request has a timeout, and a 500 on page 2 raises `HTTPError`. **Scaffold fails:** `NotImplementedError`. A loop that never moves on is stopped after 60 requests with a message.
 
 **Check.**
 
 ```python file=checks/stage2/test_page_numbers.py
+import requests
+
 from checks.conftest import call, load_exercise
 
 module = load_exercise("stage2.page_numbers")
@@ -1653,14 +1663,27 @@ def test_fetches_every_booking(api):
 
 
 def test_last_page_that_is_not_full(api):
-    rows = call(module.fetch_all, api().url, per_page=60)
+    server = api()
+    rows = call(module.fetch_all, server.url, per_page=60)
     assert len(rows) == 500, f"With per_page=60 the last page has 20 rows. Got {len(rows)} rows in total, expected 500."
+    assert {r["params"].get("per_page") for r in server.requests} == {"60"}, "Send the per_page you were given, not a fixed number."
 
 
 def test_stops_after_the_last_page(api):
     server = api()
     call(module.fetch_all, server.url)
     assert len(server.requests) <= 11, f"There are 10 pages, but you sent {len(server.requests)} requests."
+
+
+def test_keeps_timeout_and_status_check(api, timeouts):
+    server = api(faults={2: (500, {})})
+    error = None
+    try:
+        call(module.fetch_all, server.url)
+    except Exception as e:
+        error = e
+    assert isinstance(error, requests.HTTPError), "Page 2 answered 500. Call raise_for_status() on every answer, before you read the body."
+    assert None not in timeouts, "Pass timeout=10 to every request."
 ```
 
 **Hints.**
@@ -1722,7 +1745,7 @@ def iter_bookings(base_url: str, api_key: str, limit: int = 100):
         params["cursor"] = body["next_cursor"]
 ```
 
-**Pass.** 500 rows with 500 ids; exactly 5 requests with limit 100, the first without a cursor and the others with 4 different ones; reading 10 rows needs only 1 request. **Scaffold fails:** `NotImplementedError`. Building a full list first fails the last check.
+**Pass.** 500 rows with 500 ids; exactly 5 requests with limit 100, the first without a cursor and the others with 4 different ones; reading 10 rows needs only 1 request. `limit=50` gives 10 requests. **Scaffold fails:** `NotImplementedError`. Building a full list first fails the last check.
 
 **Check.**
 
@@ -1752,6 +1775,12 @@ def test_fetches_pages_only_when_needed(api):
     server = api()
     first = list(islice(call(module.iter_bookings, server.url, API_KEY), 10))
     assert len(first) == 10 and len(server.requests) == 1, "Reading 10 rows should need 1 request. Use yield instead of building a list."
+
+
+def test_uses_the_limit(api):
+    server = api()
+    list(call(module.iter_bookings, server.url, API_KEY, limit=50))
+    assert len(server.requests) == 10, f"500 bookings with limit=50 is 10 requests. You sent {len(server.requests)}. Send the limit you were given."
 ```
 
 **Hints.**
@@ -1820,12 +1849,13 @@ def land_rows(rows, path) -> int:
     return count
 ```
 
-**Pass.** 25 rows come back unchanged, one per line, in a folder that did not exist; a source that fails after 10 rows leaves no file, and leaves an older file untouched. **Scaffold fails:** `NotImplementedError`.
+**Pass.** 25 rows come back unchanged, one per line, in a folder that did not exist; a source that fails after 10 rows leaves no file, and leaves an older file untouched. The file gets its name by a move from the `.tmp` name. **Scaffold fails:** `NotImplementedError`.
 
 **Check.**
 
 ```python file=checks/stage2/test_land_raw.py
 import json
+import os
 
 import pytest
 
@@ -1853,6 +1883,7 @@ def test_failed_run_leaves_no_file(tmp_path):
     path = tmp_path / "bookings.jsonl"
     with pytest.raises(ConnectionError):
         call(module.land_rows, broken_rows(), path)
+        pytest.fail("`rows` raised an error, but land_rows hid it. Let it go up.")
     assert not path.exists(), "The rows stopped halfway, but the file is there. Write to a .tmp file first."
 
 
@@ -1862,6 +1893,15 @@ def test_failed_run_keeps_the_old_file(tmp_path):
     with pytest.raises(ConnectionError):
         call(module.land_rows, broken_rows(), path)
     assert path.read_text() == "old\n", "A failed run changed the old file. Replace it only at the end with os.replace()."
+
+
+def test_moves_the_tmp_file(tmp_path, monkeypatch):
+    path, moved = tmp_path / "bookings.jsonl", []
+    for name in ("replace", "rename"):
+        real = getattr(os, name)
+        monkeypatch.setattr(os, name, lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1])
+    call(module.land_rows, iter(ROWS), path)
+    assert moved == [(f"{path}.tmp", str(path))], "Write to bookings.jsonl.tmp, then move that file to `path` with os.replace."
 ```
 
 **Hints.**
@@ -1922,7 +1962,7 @@ def should_retry(status: int) -> bool:
     return status in {429, 500, 502, 503, 504}
 ```
 
-**Pass.** `True` for 429, 500, 502, 503, 504; `False` for 400, 401, 403, 404, 422 and 200. The values must be real booleans. **Scaffold fails:** `NotImplementedError`. `status >= 500` alone fails on 429, `status >= 400` fails on 404.
+**Pass.** `True` for 429, 500, 502, 503, 504; `False` for 400, 401, 403, 404, 422 and 200. The values must be real booleans. 501 gives `False`. **Scaffold fails:** `NotImplementedError`. `status >= 500` alone fails on 429, `status >= 400` fails on 404.
 
 **Check.**
 
@@ -1938,8 +1978,8 @@ def test_retries_temporary_failures():
 
 
 def test_does_not_retry_our_mistakes():
-    wrong = [s for s in (400, 401, 403, 404, 422) if call(module.should_retry, s) is not False]
-    assert not wrong, f"Sending the same request again cannot fix these, so return False: {wrong}"
+    wrong = [s for s in (400, 401, 403, 404, 422, 501) if call(module.should_retry, s) is not False]
+    assert not wrong, f"These are not in the list of the task, so return False: {wrong}"
 
 
 def test_does_not_retry_success():
@@ -2105,7 +2145,7 @@ def get_json(url: str, params: dict | None = None, max_attempts: int = 5, sleep=
         return response.json()
 ```
 
-**Pass.** A 200 returns at once with no wait; two 503 answers cause waits `[1, 2]` and then success; `Retry-After: 3` causes a wait of 3; a 400 raises after 1 request and no wait; an API that never recovers raises `HTTPError` after 4 requests and 3 waits; one dropped connection is retried after 1 second. **Scaffold fails:** `NotImplementedError`.
+**Pass.** A 200 returns at once with no wait; two 503 answers cause waits `[1, 2]` and then success; `Retry-After: 3` causes a wait of 3; a 400 raises after 1 request and no wait; an API that never recovers raises `HTTPError` after 4 requests and 3 waits; one dropped connection is retried after 1 second. Every request has a timeout, a read timeout is retried like a dropped connection, and a connection that never comes back raises after the last try. **Scaffold fails:** `NotImplementedError`.
 
 **Check.**
 
@@ -2119,10 +2159,11 @@ module = load_exercise("stage3.get_with_retry")
 DOWN = (503, {})
 
 
-def test_success_needs_no_wait(api, sleeps):
+def test_success_needs_no_wait(api, sleeps, timeouts):
     server = api()
     body = call(module.get_json, f"{server.url}/bookings", {"per_page": 5}, sleep=sleeps.append)
     assert len(body["data"]) == 5 and sleeps == [], "A 200 should return the JSON body right away."
+    assert None not in timeouts, "Pass timeout=10. Without it, requests can wait forever."
 
 
 def test_retries_until_it_works(api, sleeps):
@@ -2142,6 +2183,7 @@ def test_does_not_retry_a_bad_request(api, sleeps):
     server = api()
     with pytest.raises(requests.HTTPError):
         call(module.get_json, f"{server.url}/bookings", {"page": "x"}, sleep=sleeps.append)
+        pytest.fail("The API answered 400 and no error was raised. Call raise_for_status().")
     assert len(server.requests) == 1 and sleeps == [], "A 400 is our mistake. Raise at once, with no retry."
 
 
@@ -2154,25 +2196,37 @@ def test_gives_up(api, sleeps):
     assert len(sleeps) == 3, f"You slept {len(sleeps)} times. Do not sleep after the last attempt."
 
 
-def test_retries_a_lost_connection(api, sleeps, monkeypatch):
+@pytest.mark.parametrize("error", [requests.ConnectionError, requests.ReadTimeout])
+def test_retries_a_lost_connection(api, sleeps, monkeypatch, error):
     server = api()
     real, tries = requests.Session.request, []
 
     def flaky(self, method, url, **kwargs):
         tries.append(url)
         if len(tries) == 1:
-            raise requests.ConnectionError("connection dropped")
+            raise error("no answer")
         return real(self, method, url, **kwargs)
 
     monkeypatch.setattr(requests.Session, "request", flaky)
     body = None
     try:
         body = call(module.get_json, f"{server.url}/bookings", sleep=sleeps.append)
-    except requests.ConnectionError:
+    except requests.RequestException:
         pass
     if body is None:
-        pytest.fail("The connection dropped once and your code gave up. Catch requests.ConnectionError and try again.")
+        pytest.fail("One request got no answer and your code gave up. Catch requests.ConnectionError and requests.Timeout, then try again.")
     assert body["total"] == 500 and sleeps == [1], "After a lost connection, wait and try again."
+
+
+def test_gives_up_on_a_lost_connection(sleeps, monkeypatch):
+    def down(self, method, url, **kwargs):
+        raise requests.ConnectionError("no answer")
+
+    monkeypatch.setattr(requests.Session, "request", down)
+    with pytest.raises(requests.ConnectionError):
+        call(module.get_json, "http://127.0.0.1:1/bookings", max_attempts=3, sleep=sleeps.append)
+        pytest.fail("The connection never came back, but no error was raised. Raise it again after the last try.")
+    assert sleeps == [1, 2], f"3 tries need 2 waits, 1 and 2 seconds. You waited {sleeps}."
 ```
 
 **Hints.**
@@ -2356,7 +2410,7 @@ def full_refresh(conn, rows) -> int:
     return conn.execute("SELECT count(*) FROM raw_bookings").fetchone()[0]
 ```
 
-**Pass.** Day 1 gives 500; day 3 after it gives 567 without booking 77; a source that fails after 100 rows leaves the 500 old rows; after a load that broke on a bad row, the next load gives 500 and not 550. **Scaffold fails:** `NotImplementedError`. Catches `DELETE` before the fetch, appending, and leftovers in the new table.
+**Pass.** Day 1 gives 500; day 3 after it gives 567 without booking 77; a source that fails after 100 rows leaves the 500 old rows; after a load that broke on a bad row, the next load gives 500 and not 550. When the RENAME fails and the transaction is rolled back, the old table is still there. **Scaffold fails:** `NotImplementedError`. Catches `DELETE` before the fetch, appending, and leftovers in the new table.
 
 **Check.**
 
@@ -2396,7 +2450,37 @@ def test_failed_load_keeps_the_old_table(conn):
     call(module.full_refresh, conn, load_day(1))
     with pytest.raises(ConnectionError):
         call(module.full_refresh, conn, broken_rows())
+        pytest.fail("`rows` raised an error, but full_refresh hid it. Let it go up.")
     assert len(ids(conn)) == 500, "The new load failed halfway and the old rows are gone. Fill a new table first, then swap."
+
+
+class BreaksAtRename:
+    """The connection, but the RENAME of the swap fails."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __getattr__(self, name):
+        return getattr(self.conn, name)
+
+    def execute(self, sql, *args):
+        if "RENAME" in str(sql).upper():
+            raise duckdb.Error("simulated failure")
+        return self.conn.execute(sql, *args)
+
+
+def test_swap_is_one_transaction(conn):
+    call(module.full_refresh, conn, load_day(1))
+    try:
+        call(module.full_refresh, BreaksAtRename(conn), load_day(3))
+    except duckdb.Error:
+        pass
+    try:
+        conn.execute("ROLLBACK")
+    except duckdb.Error:
+        pass  # no open transaction
+    found = conn.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'raw_bookings'").fetchone()[0]
+    assert found == 1, "The swap stopped halfway and raw_bookings is gone. Put DROP and RENAME between BEGIN and COMMIT."
 
 
 def test_works_again_after_a_failure(conn):
@@ -2556,7 +2640,7 @@ def write_state(conn, stream: str, cursor_value: str) -> None:
     conn.execute("INSERT OR REPLACE INTO _ingest_state VALUES (?, ?)", [stream, cursor_value])
 ```
 
-**Pass.** An unknown stream gives None on an empty database; a written value comes back; a second write leaves one row with the new value; two streams stay apart. **Scaffold fails:** `NotImplementedError`.
+**Pass.** An unknown stream gives None on an empty database; a written value comes back; a second write leaves one row with the new value; two streams stay apart. Both streams read back their own value. **Scaffold fails:** `NotImplementedError`.
 
 **Check.**
 
@@ -2585,7 +2669,8 @@ def test_second_write_replaces_the_first(conn):
 def test_streams_do_not_mix(conn):
     call(module.write_state, conn, "bookings", "a")
     call(module.write_state, conn, "payments", "b")
-    assert call(module.read_state, conn, "bookings") == "a", "Each stream has its own row. Filter on stream."
+    got = [call(module.read_state, conn, s) for s in ("bookings", "payments")]
+    assert got == ["a", "b"], "Each stream has its own row. Filter on stream."
 ```
 
 **Hints.**
@@ -2651,11 +2736,15 @@ def incremental_load(conn, base_url: str) -> int:
     return len(rows)
 ```
 
-**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; after day 2, a run with nothing new fetches 1 row, the one on the watermark (a rerun on day 1 fetches 3, the ties). **Scaffold fails:** `NotImplementedError`. Adding a second to the cursor loses 501.
+**Pass.** The first run fetches 500 and sends no `updated_since`; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and 68 rows come back; booking 501 is in the log; after day 2, a run with nothing new fetches 1 row, the one on the watermark (a rerun on day 1 fetches 3, the ties). The log holds 568 rows after day 2. A failed insert (day 4) and an empty answer leave the cursor alone. **Scaffold fails:** `NotImplementedError`. Adding a second to the cursor loses 501.
 
 **Check.**
 
 ```python file=checks/stage4/test_incremental_load.py
+import duckdb
+import pytest
+
+from source.warehouse import read_state
 from checks.conftest import call, load_exercise
 
 module = load_exercise("stage4.incremental_load")
@@ -2684,12 +2773,37 @@ def test_row_with_the_same_second_is_not_lost(api, conn):
     call(module.incremental_load, conn, server.url)
     n = conn.execute("SELECT count(*) FROM raw_bookings_log WHERE id = 501").fetchone()[0]
     assert n == 1, "Booking 501 is missing. It has the same updated_at as the saved cursor. Do not add a second to it."
+    total = conn.execute("SELECT count(*) FROM raw_bookings_log").fetchone()[0]
+    assert total == 568, f"The log has {total} rows, expected 500 + 68. Append to it, and never empty it."
 
 
 def test_run_with_nothing_new(api, conn):
     server = api(day=2)
     call(module.incremental_load, conn, server.url)
     assert call(module.incremental_load, conn, server.url) == 1, "Nothing changed, so only the row at the cursor comes back."
+
+
+def test_failed_insert_does_not_move_the_cursor(api, conn):
+    server = api()
+    call(module.incremental_load, conn, server.url)
+    server.set_day(4)  # two amounts are "n/a", so the insert fails
+    with pytest.raises(duckdb.Error):
+        call(module.incremental_load, conn, server.url)
+        pytest.fail("The insert failed, but your function hid the error. Let it go up.")
+    assert read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "The insert failed, but the cursor moved. Save the state after the insert."
+
+
+def test_no_rows_at_all(api, conn):
+    server = api()
+    call(module.incremental_load, conn, server.url)
+    server.rows = []
+    failed = False
+    try:
+        got = call(module.incremental_load, conn, server.url)
+    except (TypeError, ValueError, IndexError):
+        failed = True
+    assert not failed, "No rows came back and your code failed. Take the largest updated_at only if there are rows."
+    assert got == 0 and read_state(conn, "bookings") == "2020-01-10T23:59:30Z", "No rows came back: return 0 and leave the cursor alone."
 ```
 
 **Hints.**
@@ -2757,7 +2871,7 @@ QUALIFY row_number() OVER (PARTITION BY id ORDER BY updated_at DESC, batch_id DE
 """
 ```
 
-**Pass.** 540 rows with 540 ids; every status equals the source on day 2; booking 44, which came twice with the same `updated_at`, has the amount of batch 3 (1300000). **Scaffold fails:** the SQL is empty. Catches a missing tie-break.
+**Pass.** 540 rows with 540 ids; every status equals the source on day 2; booking 44, which came twice with the same `updated_at`, has the amount of batch 3 (1300000). Batch 4 replays an old version of booking 401, so ordering by batch alone fails. **Scaffold fails:** the SQL is empty. Catches a missing tie-break.
 
 **Check.**
 
@@ -2774,7 +2888,7 @@ def prepare(conn):
     conn.execute("ALTER TABLE raw_bookings_log ADD COLUMN batch_id INTEGER")
     day2 = [r for r in load_day(2) if r["updated_at"] >= "2020-01-10T23:59:30Z"]
     fixed = [{**load_day(1)[43], "amount": 1_300_000}]
-    for batch, rows in ((1, load_day(1)), (3, fixed), (2, day2)):  # not in order, on purpose
+    for batch, rows in ((1, load_day(1)), (3, fixed), (4, load_day(1)[400:401]), (2, day2)):  # not in order, and 4 is a replay
         insert_bookings(conn, "raw_bookings_log", rows)
         conn.execute("UPDATE raw_bookings_log SET batch_id = ? WHERE batch_id IS NULL", [batch])
     run_sql(conn, module, "LATEST_BOOKINGS")
@@ -2792,7 +2906,7 @@ def test_keeps_the_newest_version(conn):
     want = {r["id"]: r["status"] for r in load_day(2)}
     got = dict(table.execute("SELECT id, status FROM stg_bookings").fetchall())
     wrong = sorted(i for i in want if got.get(i) != want[i])
-    assert not wrong, f"{len(wrong)} bookings have an old status, for example {wrong[:3]}. Order by updated_at DESC."
+    assert not wrong, f"{len(wrong)} bookings have an old status, for example {wrong[:3]}. Order by updated_at DESC first, then batch_id DESC."
 
 
 def test_breaks_ties_with_the_batch(conn):
@@ -2847,7 +2961,7 @@ WHEN NOT MATCHED THEN
 """
 ```
 
-**Pass.** Day 1 into an empty table gives 500 rows, the day 2 changes give 540 with 401 cancelled; the same batch again changes nothing; replaying day 1 afterwards changes nothing. **Scaffold fails:** the SQL is empty. Without the guard on `updated_at` the replay brings old values back.
+**Pass.** Day 1 into an empty table gives 500 rows, the day 2 changes give 540 with 401 cancelled; the same batch again changes nothing; replaying day 1 afterwards changes nothing. The same `updated_at` with a new amount is taken over, which catches `>`. **Scaffold fails:** the SQL is empty. Without the guard on `updated_at` the replay brings old values back.
 
 **Check.**
 
@@ -2900,6 +3014,13 @@ def test_old_batch_does_not_win(conn):
     newest = state(table)
     merge(table, load_day(1))
     assert state(table) == newest, "Replaying day 1 undid newer changes. Update only when s.updated_at >= t.updated_at."
+
+
+def test_same_time_is_not_older(conn):
+    table = prepare(conn)
+    merge(table, [{**load_day(1)[43], "amount": 1_300_000}])
+    amount = table.execute("SELECT amount FROM bookings WHERE id = 44").fetchone()[0]
+    assert amount == 1_300_000, "Booking 44 came again with the same updated_at and a new amount. Use >=, not >, and update amount too."
 ```
 
 **Hints.**
@@ -2960,7 +3081,7 @@ def replace_day(conn, day: str) -> int:
     return conn.execute("SELECT count(*) FROM raw_payments WHERE paid_on = CAST(? AS DATE)", [day]).fetchone()[0]
 ```
 
-**Pass.** 2020-01-11 gives 44 rows and returns 44; loading it twice still gives 44; loading 2020-01-10 (39 rows) and 2020-01-11 keeps both; for a day without a file the call raises, that day's old row is still there, and the connection works. **Scaffold fails:** `NotImplementedError`.
+**Pass.** 2020-01-11 gives 44 rows and returns 44; loading it twice still gives 44; loading 2020-01-10 (39 rows) and 2020-01-11 keeps both; for a day without a file the call raises, that day's old row is still there, and the connection works. An insert that fails after the DELETE brings the old rows of that day back. **Scaffold fails:** `NotImplementedError`.
 
 **Check.**
 
@@ -3003,6 +3124,7 @@ def test_missing_file_deletes_nothing(table):
     table.execute("INSERT INTO raw_payments VALUES ('pay_x', 1, 1, DATE '2020-02-01')")
     with pytest.raises(Exception):
         call(module.replace_day, table, "2020-02-01")
+        pytest.fail("There is no file for that day, but replace_day hid the error. Raise it again after ROLLBACK.")
     rows = None
     try:
         rows = per_day(table)
@@ -3011,6 +3133,23 @@ def test_missing_file_deletes_nothing(table):
     if rows is None:
         pytest.fail("The connection is stuck in a failed transaction. Call ROLLBACK when something fails.")
     assert rows == {"2020-02-01": 1}, "There is no file for that day, but its rows were deleted. Use one transaction."
+
+
+def test_failed_insert_brings_the_day_back(conn):
+    conn.execute("CREATE TABLE raw_payments (payment_id VARCHAR PRIMARY KEY, booking_id BIGINT, amount BIGINT, paid_on DATE)")
+    conn.execute("""INSERT INTO raw_payments SELECT payment_id, 1, 1, DATE '2020-02-01'
+                    FROM read_json('data/files/payments_2020-01-11.jsonl') LIMIT 1""")  # this id blocks the insert
+    conn.execute("INSERT INTO raw_payments VALUES ('pay_old', 1, 1, DATE '2020-01-11')")
+    rows = {}
+    try:
+        call(module.replace_day, conn, "2020-01-11")
+    except Exception:
+        pass
+    try:
+        rows = per_day(conn)
+    except Exception:
+        pass
+    assert rows.get("2020-01-11"), "The insert failed and the day is gone. Put DELETE and INSERT in one transaction, with ROLLBACK."
 ```
 
 **Hints.**
@@ -3248,7 +3387,7 @@ def mark_deleted(conn, source_ids: list[int]) -> int:
     return conn.execute("SELECT count(*) FROM bookings WHERE is_deleted").fetchone()[0]
 ```
 
-**Pass.** 77, 305 and 460 are marked and 3 is returned; all 570 rows stay; a booking that comes back is unmarked; an empty list raises `ValueError` and marks nothing. **Scaffold fails:** `NotImplementedError`.
+**Pass.** 77, 305 and 460 are marked and 3 is returned; all 570 rows stay; a booking that comes back is unmarked; an empty list raises `ValueError` and marks nothing. The second call returns 2. **Scaffold fails:** `NotImplementedError`.
 
 **Check.**
 
@@ -3288,8 +3427,9 @@ def test_no_row_is_removed(table):
 
 def test_a_booking_can_come_back(table):
     call(module.mark_deleted, table, IDS)
-    call(module.mark_deleted, table, IDS + [77])
+    n = call(module.mark_deleted, table, IDS + [77])
     assert deleted(table) == [305, 460], "Booking 77 is in the source again, so is_deleted should be false."
+    assert n == 2, f"Two bookings are marked now, but you returned {n}. Count the marked rows in the table."
 
 
 def test_refuses_an_empty_list(table):
@@ -3545,7 +3685,7 @@ FROM raw_bookings;
 """
 ```
 
-**Pass.** Columns are exactly id, nights, channel; `nights` is right for all 587 bookings; 567 have the channel `unknown`. **Scaffold fails:** the SQL is empty.
+**Pass.** Columns are exactly id, nights, channel; `nights` is right for all 587 bookings; 567 have the channel `unknown`. It is a view and not a table. **Scaffold fails:** the SQL is empty.
 
 **Check.**
 
@@ -3583,6 +3723,12 @@ def test_channel_default(conn):
     view = prepare(conn)
     n = view.execute("SELECT count(*) FROM stg_bookings WHERE channel = 'unknown'").fetchone()[0]
     assert n == 567, f"{n} bookings have the channel 'unknown', expected the 567 from before the change."
+
+
+def test_it_is_a_view(conn):
+    view = prepare(conn)
+    n = view.execute("SELECT count(*) FROM duckdb_views() WHERE view_name = 'stg_bookings'").fetchone()[0]
+    assert n == 1, "stg_bookings is a table. Use CREATE OR REPLACE VIEW, so it always shows the raw rows of now."
 ```
 
 **Hints.**
@@ -3770,7 +3916,7 @@ def load_bookings(rows: list[dict], db_path: str, pipelines_dir: str):
     return pipeline.run(rows, table_name="bookings", write_disposition="replace")
 ```
 
-**Pass.** `raw.bookings` has 500 rows; `raw.bookings__extras` has 420 rows that all find their parent; after day 1 and then day 3 there are 567. **Scaffold fails:** `NotImplementedError`. The default (append) gives 1067.
+**Pass.** `raw.bookings` has 500 rows; `raw.bookings__extras` has 420 rows that all find their parent; after day 1 and then day 3 there are 567. The pipeline folder is made under `pipelines_dir`. **Scaffold fails:** `NotImplementedError`. The default (append) gives 1067.
 
 **Check.**
 
@@ -3785,6 +3931,7 @@ module = load_exercise("stage7.first_pipeline")
 
 def load(tmp_path, day):
     call(module.load_bookings, load_day(day), str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
+    assert (tmp_path / "pipelines" / "bookings").is_dir(), "Pass pipeline_name=\"bookings\" and pipelines_dir=pipelines_dir to dlt.pipeline."
     return duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True)
 
 
@@ -3858,7 +4005,7 @@ def load_bookings(rows: list[dict], db_path: str, pipelines_dir: str):
     return pipeline.run(rows, table_name="bookings", write_disposition="merge", primary_key="id")
 ```
 
-**Pass.** Day 1 and then the 68 rows from day 2 give 540 rows and 401 cancelled; the same rows again still give 540. **Scaffold fails:** `NotImplementedError`. Append gives 568, replace gives 68.
+**Pass.** Day 1 and then the 68 rows from day 2 give 540 rows and 401 cancelled; the same rows again still give 540. The pipeline folder is made under `pipelines_dir`. **Scaffold fails:** `NotImplementedError`. Append gives 568, replace gives 68.
 
 **Check.**
 
@@ -3874,6 +4021,7 @@ CHANGES = [r for r in load_day(2) if r["updated_at"] >= "2020-01-10T23:59:30Z"]
 
 def load(tmp_path, rows):
     call(module.load_bookings, rows, str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
+    assert (tmp_path / "pipelines" / "bookings_merge").is_dir(), "Pass pipeline_name=\"bookings_merge\" and pipelines_dir=pipelines_dir to dlt.pipeline."
     with duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True) as conn:
         return conn.execute("SELECT id, status FROM raw.bookings").fetchall()
 
@@ -3975,7 +4123,7 @@ def run_pipeline(base_url: str, db_path: str, pipelines_dir: str):
     return pipeline.run(bookings(base_url))
 ```
 
-**Pass.** The first run loads 500; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z`; the table then has 540 rows, 540 ids and booking 501 once. **Scaffold fails:** `run_pipeline` raises `NotImplementedError`. Leaving out `last_value` still gives 540 rows, and fails on the request.
+**Pass.** The first run loads 500; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z`; the table then has 540 rows, 540 ids and booking 501 once. The pipeline folder is made under `pipelines_dir`. **Scaffold fails:** `run_pipeline` raises `NotImplementedError`. Leaving out `last_value` still gives 540 rows, and fails on the request.
 
 **Check.**
 
@@ -3989,6 +4137,7 @@ module = load_exercise("stage7.dlt_incremental")
 
 def run(tmp_path, server):
     call(module.run_pipeline, server.url, str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
+    assert (tmp_path / "pipelines" / "bookings_incremental").is_dir(), "Pass pipeline_name=\"bookings_incremental\" and pipelines_dir=pipelines_dir to dlt.pipeline."
     with duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True) as conn:
         return conn.execute("SELECT count(*), count(DISTINCT id), count(*) FILTER (WHERE id = 501) FROM raw.bookings").fetchone()
 
@@ -4043,7 +4192,9 @@ TASK: finish bookings_config(base_url, api_key). The parts to fill in:
   and you send it back as the parameter cursor.
 - data_selector: the field of the answer that holds the rows.
 - incremental: the cursor field is updated_at, and the first run starts at
-  "2019-01-01T00:00:00Z". params already sends the saved value as updated_since.
+  "2019-01-01T00:00:00Z".
+- params: also send updated_since. dlt puts the saved value where you write
+  "{incremental.start_value}".
 """
 
 import dlt
@@ -4130,7 +4281,7 @@ def run_pipeline(base_url: str, api_key: str, db_path: str, pipelines_dir: str):
     return pipeline.run(rest_api_source(bookings_config(base_url, api_key)))
 ```
 
-**Pass.** 500 rows from exactly 5 requests with 5 different cursor values; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and the table has 540 rows. **Scaffold fails:** it runs, but without `auth` the API answers 401, and that is the message. Known gap: without `paginator` or `data_selector` the check still passes, because dlt guesses both correctly for this API. The result is right, so the check accepts it.
+**Pass.** 500 rows from exactly 5 requests with 5 different cursor values; on day 2 the first request sends `updated_since=2020-01-10T23:59:30Z` and the table has 540 rows. **Scaffold fails:** it runs, but without `auth` the API answers 401, and that is the message. dlt would guess `paginator` and `data_selector` correctly for this API, so a separate check looks at the config: `auth`, `paginator` and `data_selector` must be there, in any form.
 
 **Check.**
 
@@ -4149,6 +4300,13 @@ def run(tmp_path, server):
         return conn.execute("SELECT count(*), count(DISTINCT id) FROM raw.bookings").fetchone()
 
 
+def test_nothing_is_left_to_guess():
+    config = call(module.bookings_config, "http://127.0.0.1:1", API_KEY)
+    client, endpoint = config["client"], config["resources"][0]["endpoint"]
+    empty = [k for k in ("auth", "paginator") if not client.get(k)] + [k for k in ("data_selector",) if not endpoint.get(k)]
+    assert not empty, f"Not filled in: {', '.join(empty)}. Write every setting down. dlt guesses only some of them."
+
+
 def test_loads_every_page(api, tmp_path):
     server = api()
     assert run(tmp_path, server) == (500, 500), "raw.bookings should have 500 rows. Check paginator and data_selector."
@@ -4163,7 +4321,7 @@ def test_second_run_is_incremental(api, tmp_path):
     server.set_day(2)
     rows = run(tmp_path, server)
     since = server.requests[before]["params"].get("updated_since")
-    assert since == "2020-01-10T23:59:30Z", f"The second run sent updated_since={since}. Add the incremental block to the endpoint."
+    assert since == "2020-01-10T23:59:30Z", f"The second run sent updated_since={since}. Add the incremental block, and send updated_since in params."
     assert rows == (540, 540), f"After day 2 there are {rows[0]} rows, expected 540."
 ```
 
@@ -4250,7 +4408,12 @@ def prepare(tmp_path):
     def run(rows):
         call(module.load_bookings, rows, str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
 
-    run(load_day(3))
+    stopped = False
+    try:
+        run(load_day(3))
+    except PipelineStepFailed:
+        stopped = True
+    assert not stopped, "The first load was stopped. Set tables to evolve, so dlt may create the table."
     run.query = lambda sql: duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True).execute(sql).fetchall()
     return run
 
@@ -4270,7 +4433,7 @@ def test_changed_type_stops_the_load(tmp_path):
     load = prepare(tmp_path)
     with pytest.raises(PipelineStepFailed):
         load([NEW[577]])
-        pytest.fail("Booking 577 has the amount n/a and was loaded. Set data_type to freeze.")
+        pytest.fail("Booking 577 has the amount n/a, but the load did not stop. Set data_type to freeze.")
     names = {r[0] for r in load.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'bookings'")}
     assert "amount__v_text" not in names, "dlt made an amount__v_text column. Set data_type to freeze."
 ```
@@ -4355,7 +4518,7 @@ def failed_checks(conn, source_count: int, now: datetime, max_age_hours: int = 2
     return failed
 ```
 
-**Pass.** A good table gives an empty list; each of four broken tables gives exactly its one name (a wrong count, a double booking, an empty `listing_id`, data that is 2 days old); an empty table gives `row_count` and `fresh`. **Scaffold fails:** `NotImplementedError`. The empty table catches arithmetic with None.
+**Pass.** A good table gives an empty list; each of four broken tables gives exactly its one name (a wrong count, a double booking, an empty `listing_id`, data that is 2 days old); an empty table gives `row_count` and `fresh`. `max_age_hours=72` accepts data that is 2 days old. **Scaffold fails:** `NotImplementedError`. The empty table catches arithmetic with None.
 
 **Check.**
 
@@ -4379,8 +4542,8 @@ def table(conn):
     return conn
 
 
-def failed(conn, source_count=567, now=NOW):
-    return call(module.failed_checks, conn, source_count, now)
+def failed(conn, source_count=567, now=NOW, **kwargs):
+    return call(module.failed_checks, conn, source_count, now, **kwargs)
 
 
 def test_good_load(table):
@@ -4403,11 +4566,12 @@ def test_empty_listing(table):
 
 def test_old_data(table):
     assert failed(table, now=datetime(2020, 1, 15)) == ["fresh"], "The newest row is 2 days old. Return [\"fresh\"]."
+    assert failed(table, now=datetime(2020, 1, 15), max_age_hours=72) == [], "With max_age_hours=72, 2 days is fresh enough. Use the argument."
 
 
 def test_empty_table(table):
     table.execute("DELETE FROM bookings")
-    assert set(failed(table) or []) == {"row_count", "fresh"}, "An empty table fails row_count and fresh. max() gives None there."
+    assert failed(table) == ["row_count", "fresh"], "An empty table fails row_count and fresh, in that order. max() gives None there."
 ```
 
 **Hints.**
@@ -4589,7 +4753,7 @@ def run(base_url: str, db_path: str, sleep=time.sleep) -> dict:
         conn.close()
 ```
 
-**Pass.** The checker runs days 1, 2 and 3 against an API that fails twice. Totals are 500, 540 and 570 and day 3 reports 3 deleted; the two failures caused waits of 1 and 2 seconds through `sleep`; the rows that are not deleted equal the source on day 3, including the late bookings 121 and 122; the second run sends `updated_since` and fetches fewer than 100 rows; running day 3 again changes nothing. **Scaffold fails:** `NotImplementedError`. A lookback of 2 hours misses 121.
+**Pass.** The checker runs days 1, 2 and 3 against an API that fails twice. Totals are 500, 540 and 570 and day 3 reports 3 deleted; the two failures caused waits of 1 and 2 seconds through `sleep`; the rows that are not deleted equal the source on day 3, including the late bookings 121 and 122; the second run sends `updated_since` and fetches fewer than 100 rows; running day 3 again changes nothing. The ids are fetched last. When saving the watermark fails, the rows of that run are gone again and the database is closed. **Scaffold fails:** `NotImplementedError`. A lookback of 2 hours misses 121.
 
 **Check.**
 
@@ -4633,7 +4797,7 @@ def test_warehouse_matches_the_source(pipeline):
     got = dict(pipeline.query("SELECT id, status FROM bookings WHERE NOT is_deleted"))
     want = {r["id"]: r["status"] for r in load_day(3)}
     wrong = sorted(i for i in want.keys() | got.keys() if want.get(i) != got.get(i))
-    assert not wrong, f"These bookings differ from the source: {wrong[:5]}. 121 and 122 came late: use a lookback of 3 hours."
+    assert not wrong, f"These bookings differ from the source: {wrong[:5]}. 121 and 122 came late (look back 3 hours). 77, 305 and 460 were deleted (mark them)."
 
 
 def test_only_changes_are_fetched(pipeline):
@@ -4643,6 +4807,31 @@ def test_only_changes_are_fetched(pipeline):
     asked = [r["params"] for r in pipeline.server.requests[before:] if r["path"] == "/v2/bookings"]
     assert asked and asked[0].get("updated_since"), "The second run asked for everything. Read the saved watermark."
     assert second["fetched"] < 100, f"The second run fetched {second['fetched']} rows. Only changes and the lookback should come."
+
+
+def test_bookings_before_ids(pipeline):
+    pipeline(1)
+    paths = [r["path"] for r in pipeline.server.requests]
+    assert paths[-1] == "/v2/bookings/ids", "Fetch the bookings first and the list of ids last."
+
+
+def test_failed_run_saves_nothing(pipeline, monkeypatch):
+    pipeline(1)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(module, "write_state", broken)
+    with pytest.raises(RuntimeError):
+        pipeline(2)
+        pytest.fail("Saving the watermark failed, but run() returned normally. Raise the error again after ROLLBACK.")
+    rows = None
+    try:
+        rows = pipeline.query("SELECT count(*) FROM bookings")[0][0]
+    except duckdb.Error:
+        pass
+    assert rows is not None, "The database is still open after a failed run. Close the connection in finally."
+    assert rows == 500, "Saving the watermark failed, but the new rows stayed. Put both in one transaction."
 
 
 def test_running_a_day_twice(pipeline):

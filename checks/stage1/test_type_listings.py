@@ -17,7 +17,7 @@ def test_types(conn):
     types = {r[0]: r[1] for r in table.execute("DESCRIBE stg_listings").fetchall()}
     want = {"listing_id": "INTEGER", "name": "VARCHAR", "city": "VARCHAR", "district_code": "VARCHAR",
             "commission_pct": "DECIMAL(5,2)"}
-    assert types == want, f"The columns are {types}."
+    assert types == want, f"Expected INTEGER, three times VARCHAR and DECIMAL(5,2). Your columns are {types}."
 
 
 def test_decimal_commas(conn):
@@ -30,7 +30,7 @@ def test_bad_values_become_null(conn):
     table = prepare(conn)
     rows = dict(table.execute("SELECT listing_id, commission_pct FROM stg_listings").fetchall())
     assert len(rows) == 12, f"stg_listings has {len(rows)} listings, expected 12. Keep the rows with a bad commission."
-    assert [i for i, v in rows.items() if v is None] == [8, 12], "Only listings 8 (n/a) and 12 (empty) should have a NULL commission."
+    assert sorted(i for i, v in rows.items() if v is None) == [8, 12], "Only listings 8 (n/a) and 12 (empty) should have a NULL commission."
 
 
 def test_leading_zeros_stay(conn):

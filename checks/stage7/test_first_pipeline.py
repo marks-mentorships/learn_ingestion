@@ -8,6 +8,7 @@ module = load_exercise("stage7.first_pipeline")
 
 def load(tmp_path, day):
     call(module.load_bookings, load_day(day), str(tmp_path / "dlt.duckdb"), str(tmp_path / "pipelines"))
+    assert (tmp_path / "pipelines" / "bookings").is_dir(), "Pass pipeline_name=\"bookings\" and pipelines_dir=pipelines_dir to dlt.pipeline."
     return duckdb.connect(str(tmp_path / "dlt.duckdb"), read_only=True)
 
 

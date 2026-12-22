@@ -78,7 +78,7 @@ sources:
 }
 ```
 
-`unique_hashes` are short fingerprints of the three rows at the watermark.
+`unique_hashes` are short fingerprints of the three rows at the watermark. They can come in another order on your computer.
 
 ## Late rows and deleted rows
 
@@ -96,13 +96,13 @@ With `lag=10800`, the day 2 run asks from `2020-01-10T20:59:30Z`. The day 3 run 
 
 ## Run your exercise
 
-Start the API in a third tab:
+Start the API in its own tab:
 
 ```bash
 python -m source.api --day 1
 ```
 
-Then run `python -m exercises.stage7.dlt_incremental`. Stop the API with **Ctrl + C**, start it with `--day 2`, and run the file again.
+Then run `python -m exercises.stage7.dlt_incremental` in the tab for your own commands. Stop the API with **Ctrl + C**, start it with `--day 2`, and run the file again.
 
 ```bash
 python -m source.warehouse --db work/dlt_incremental.duckdb "SELECT id, status, updated_at AT TIME ZONE 'UTC' AS updated_at FROM raw.bookings WHERE id IN (401, 501) ORDER BY id"

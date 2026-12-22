@@ -23,3 +23,9 @@ def test_fetches_pages_only_when_needed(api):
     server = api()
     first = list(islice(call(module.iter_bookings, server.url, API_KEY), 10))
     assert len(first) == 10 and len(server.requests) == 1, "Reading 10 rows should need 1 request. Use yield instead of building a list."
+
+
+def test_uses_the_limit(api):
+    server = api()
+    list(call(module.iter_bookings, server.url, API_KEY, limit=50))
+    assert len(server.requests) == 10, f"500 bookings with limit=50 is 10 requests. You sent {len(server.requests)}. Send the limit you were given."

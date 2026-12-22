@@ -22,4 +22,5 @@ def test_second_write_replaces_the_first(conn):
 def test_streams_do_not_mix(conn):
     call(module.write_state, conn, "bookings", "a")
     call(module.write_state, conn, "payments", "b")
-    assert call(module.read_state, conn, "bookings") == "a", "Each stream has its own row. Filter on stream."
+    got = [call(module.read_state, conn, s) for s in ("bookings", "payments")]
+    assert got == ["a", "b"], "Each stream has its own row. Filter on stream."

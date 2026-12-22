@@ -14,11 +14,17 @@ def test_all_files_are_loaded(conn):
     assert n == (119, 119), f"raw_payments has {n[0]} rows, expected 119 from the three files. Use a * in the path."
 
 
+def test_columns(conn):
+    table = prepare(conn)
+    names = [r[0] for r in table.execute("DESCRIBE raw_payments").fetchall()]
+    assert names == ["payment_id", "booking_id", "amount", "source_file", "loaded_at"], f"Columns are {names}. Use the five names of the task."
+
+
 def test_source_file(conn):
     table = prepare(conn)
     files = [r[0] for r in table.execute("SELECT DISTINCT source_file FROM raw_payments ORDER BY 1").fetchall()]
     days = [str(f)[-16:] for f in files]
-    assert days == ["2020-01-10.jsonl", "2020-01-11.jsonl", "2020-01-12.jsonl"], f"source_file holds {files}. Use filename = true."
+    assert days == ["2020-01-10.jsonl", "2020-01-11.jsonl", "2020-01-12.jsonl"], f"source_file holds {files}. Fill it from the filename column."
 
 
 def test_loaded_at(conn):

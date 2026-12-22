@@ -95,7 +95,7 @@ def changes(updated_at=dlt.sources.incremental(&quot;updated_at&quot;)):
   }
 }
 </code></pre>
-<p><code>unique_hashes</code> are short fingerprints of the three rows at the watermark.</p>
+<p><code>unique_hashes</code> are short fingerprints of the three rows at the watermark. They can come in another order on your computer.</p>
 <h2>Late rows and deleted rows</h2>
 <p>Bookings 121 and 122 were cancelled at 20:15 and 20:40 on day 2. The API shows this only on day 3. The watermark is already 22:20, so the run above misses them. Both stay <code>paid</code>.</p>
 <p><code>lag</code> is a <strong>lookback</strong>: it moves the start back. For a text time like this one, the unit is seconds.</p>
@@ -104,10 +104,10 @@ def changes(updated_at=dlt.sources.incremental(&quot;updated_at&quot;)):
 <p>With <code>lag=10800</code>, the day 2 run asks from <code>2020-01-10T20:59:30Z</code>. The day 3 run asks from <code>2020-01-11T19:20:00Z</code>, and 121 and 122 are now <code>cancelled</code>. It also loads all 56 rows it fetches. It does not drop the repeats, so you need <code>merge</code> to stop duplicates.</p>
 <p><code>lag</code> does not help with deleted rows. After day 3 the table has 570 rows. The source has 567. Booking 77 is still there, as in stage 5.</p>
 <h2>Run your exercise</h2>
-<p>Start the API in a third tab:</p>
+<p>Start the API in its own tab:</p>
 <pre><code class="language-bash">python -m source.api --day 1
 </code></pre>
-<p>Then run <code>python -m exercises.stage7.dlt_incremental</code>. Stop the API with <strong>Ctrl + C</strong>, start it with <code>--day 2</code>, and run the file again.</p>
+<p>Then run <code>python -m exercises.stage7.dlt_incremental</code> in the tab for your own commands. Stop the API with <strong>Ctrl + C</strong>, start it with <code>--day 2</code>, and run the file again.</p>
 <pre><code class="language-bash">python -m source.warehouse --db work/dlt_incremental.duckdb &quot;SELECT id, status, updated_at AT TIME ZONE 'UTC' AS updated_at FROM raw.bookings WHERE id IN (401, 501) ORDER BY id&quot;
 </code></pre>
 <pre><code class="language-text">┌───────┬───────────┬─────────────────────┐

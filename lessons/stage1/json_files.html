@@ -69,7 +69,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </ul>
 <p>Your <code>paid_at</code> and <code>plain_cast</code> columns may differ from these. The <code>utc</code> column will not.</p>
 <h2>Many files at once</h2>
-<p>A <code>*</code> in the path matches any text, so one <code>read_json</code> reads all three days. <code>filename = true</code> adds a column named <code>filename</code> with the file each row came from.</p>
+<p>A <code>*</code> in the path matches any text, so one <code>read_json</code> reads all three days. <code>filename = true</code> adds a column named <code>filename</code> with the file each row came from. DuckDB 2.0 also knows <code>filename</code> when you leave the option out, but <code>SELECT *</code> then does not show it. Write the option, so the reader sees where the column comes from.</p>
 <pre><code class="language-bash">python -m source.warehouse &quot;SELECT filename, count(*) AS payments, now() AS loaded_at FROM read_json('data/files/payments_*.jsonl', format = 'newline_delimited', filename = true) GROUP BY filename ORDER BY filename&quot;
 </code></pre>
 <pre><code class="language-text">┌──────────────────────────────────────┬──────────┬───────────────────────────────┐
@@ -101,7 +101,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li>Using <code>CAST(paid_at AS TIMESTAMP)</code>. It gives your local time, not UTC.</li>
 <li>Writing <code>method_type</code> to read the field. The field is <code>method.type</code>; <code>method_type</code> is the new name after <code>AS</code>.</li>
 <li>Typing one file name when the task asks for all three. Use <code>*</code>.</li>
-<li>Forgetting <code>filename = true</code>, so there is no <code>filename</code> column to rename.</li>
+<li>Leaving out the source file. When an amount is wrong, nobody knows which file to open.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>
 </body>

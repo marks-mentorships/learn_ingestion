@@ -1,4 +1,3 @@
-import pytest
 import requests
 
 from checks.conftest import call, load_exercise
@@ -25,6 +24,9 @@ def test_sets_a_timeout(api, timeouts):
 
 
 def test_errors_are_raised(api):
-    with pytest.raises(requests.HTTPError):
+    error = None
+    try:
         call(module.fetch_page, api(faults={1: (500, {})}).url)
-        pytest.fail("The API answered 500 and your function returned normally. Call response.raise_for_status().")
+    except Exception as e:
+        error = e
+    assert isinstance(error, requests.HTTPError), "The API answered 500. Call response.raise_for_status() before you read the body."

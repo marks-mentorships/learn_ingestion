@@ -1,0 +1,113 @@
+topic: stage3
+questions:
+  - id: stage3_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An's run gets four answers: 401, 404, 503 and 400. Which one is worth sending again unchanged?"
+    options:
+      a: "503"
+      b: "401"
+      c: "404"
+      d: "400"
+    answer: a
+    explanation: |
+      503 means the server cannot answer right now. A moment later it may. The other three say something is wrong in the request itself: the key, the path or a parameter.
+    related_item: should_retry
+
+  - id: stage3_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The pipeline sends a wrong API key and gets 401. Its code retries every failure 5 times with backoff. What happens?"
+    options:
+      a: "The second try succeeds, because the key is only checked once"
+      b: "Every try fails the same way, and the error comes late"
+      c: "The server sends a new key in the `Retry-After` header"
+      d: "The API turns the 401 into a 429 after the third try"
+    answer: b
+    explanation: |
+      Nothing about the request changes between tries, so the answer stays 401. The retries only add load and delay the message that the key is wrong. A 400 is the same case.
+    related_item: should_retry
+
+  - id: stage3_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A client uses exponential backoff and starts at 1 second. It has failed three times. What were the three waits?"
+    options:
+      a: "1, 1 and 1 seconds"
+      b: "1, 2 and 3 seconds"
+      c: "1, 2 and 4 seconds"
+      d: "2, 4 and 8 seconds"
+    answer: c
+    explanation: |
+      Exponential backoff doubles the wait after each failure: 1, then 2, then 4.
+    related_item: wait_time
+
+  - id: stage3_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The API answers 429 with `Retry-After: 45`. Your cap is 30 seconds. How long do you wait?"
+    options:
+      a: "30 seconds, the cap"
+      b: "1 second, the first step"
+      c: "No wait, then try again"
+      d: "45 seconds"
+    answer: d
+    explanation: |
+      `Retry-After` is the server's own number of seconds. Coming back after 30 seconds is still too early. The cap is for the waits you compute yourself.
+    related_item: wait_time
+
+  - id: stage3_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A client doubles its wait with no cap, and the API stays down. Why is that a problem?"
+    options:
+      a: "The waits grow to many minutes and stall the run"
+      b: "The waits shrink to zero and then flood the busy server"
+      c: "Python cannot sleep for more than 60 seconds"
+      d: "The server rejects a client that waits too long"
+    answer: a
+    explanation: |
+      Doubling grows fast: the tenth wait is 512 seconds. A cap keeps each wait reasonable, and a limit on tries makes the run end.
+    related_item: wait_time
+
+  - id: stage3_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A hundred copies of a job get 503 at the same second and all use waits of 1, 2 and 4 seconds. What does jitter change?"
+    options:
+      a: "It doubles each wait, so all the jobs come back much later"
+      b: "It adds a random part, so the jobs come back apart"
+      c: "It lets one job retry and cancels the other copies"
+      d: "It skips the wait for the job that asked first"
+    answer: b
+    explanation: |
+      Without jitter all jobs return in the same second and can knock the server over again. A small random addition spreads them out.
+    related_item: wait_time
+
+  - id: stage3_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A request to book a room is a POST. The connection drops before the answer arrives. Why does your retry rule allow only GET?"
+    options:
+      a: "A POST is always much slower to send than a GET is"
+      b: "A POST cannot carry a `Retry-After` header"
+      c: "The booking may exist, and a repeat makes two"
+      d: "The `Session` object cannot send a POST"
+    answer: c
+    explanation: |
+      You do not know whether the server received the request. Repeating a GET only reads again. Repeating a POST can create a second booking.
+    related_item: session_retry
+
+  - id: stage3_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`get_json` has `max_attempts=4` and every request gets 503. What should happen after the fourth answer?"
+    options:
+      a: "Return an empty dict so the run goes on"
+      b: "Wait 8 seconds, then start a new round of 4"
+      c: "Return the 503 body as if it were the data"
+      d: "Raise the error at once, without waiting"
+    answer: d
+    explanation: |
+      Give up loudly. An error stops the run and someone looks at it. Empty data would look like a day with no bookings. A wait after the last try helps nobody.
+    related_item: get_with_retry

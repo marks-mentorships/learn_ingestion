@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>When a request fails</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>When a request fails</h1>
+<p>An runs the pipeline every day. One day Tuan&rsquo;s API is busy, and a request comes back without rows. The pipeline must decide: try again, or stop?</p>
+<h2>Two kinds of failure</h2>
+<p>A <strong>temporary failure</strong> can go away by itself. The same request can work a moment later.</p>
+<table>
+<thead>
+<tr>
+<th>What you get</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>429</td>
+<td>you sent too many requests</td>
+</tr>
+<tr>
+<td>500, 502, 503, 504</td>
+<td>the server, or something in front of it, has a problem</td>
+</tr>
+<tr>
+<td>a timeout</td>
+<td>no answer came in time</td>
+</tr>
+<tr>
+<td>a lost connection</td>
+<td>the network dropped, or nothing is listening</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>mistake in your request</strong> does not go away. Sending it again gives the same answer.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>a parameter is wrong, such as <code>page=x</code></td>
+<td>fix the request</td>
+</tr>
+<tr>
+<td>401</td>
+<td>the key is missing or wrong</td>
+<td>fix the key</td>
+</tr>
+<tr>
+<td>403</td>
+<td>the key is fine, but you may not read this</td>
+<td>ask for access</td>
+</tr>
+<tr>
+<td>404</td>
+<td>the path does not exist</td>
+<td>fix the address</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Retry</strong> means sending the same request again. Retry temporary failures. Do not retry mistakes: you only add load, and you find out about the bug later.</p>
+<h2>Rate limits</h2>
+<p>A <strong>rate limit</strong> is the number of requests an API accepts in a period. Above it, the API answers <strong>429 Too Many Requests</strong>. It means &ldquo;slow down&rdquo;. If you send again at once, you stay above the limit.</p>
+<h2>See it happen</h2>
+<p>Start the API in a new tab (<strong>Mac:</strong> Cmd + T, <strong>WSL:</strong> Ctrl + Shift + D). Run <code>cd ~/learn_ingestion</code> and <code>source .venv/bin/activate</code> first.</p>
+<pre><code class="language-bash">python -m source.api --flaky
+</code></pre>
+<p><code>--flaky</code> makes every 4th request fail with 503, and every 7th with 429. The API counts requests from the moment it starts. So start it fresh, or your numbers will differ.</p>
+<p>In another tab, run this line seven times. Press the up arrow to repeat it.</p>
+<pre><code class="language-bash">curl -s -o /dev/null -w &quot;%{http_code}\n&quot; &quot;http://127.0.0.1:8765/bookings?per_page=1&quot;
+</code></pre>
+<pre><code>200
+200
+200
+503
+200
+200
+429
+</code></pre>
+<ul>
+<li><code>-s</code> hides the progress bar.</li>
+<li><code>-o /dev/null</code> throws the body away.</li>
+<li><code>-w "%{http_code}\n"</code> prints only the status code.</li>
+<li>The quotes around the address matter. Without them, the shell reads <code>?</code> as a file pattern.</li>
+</ul>
+<p>Request 4 failed and request 5 worked. Nothing changed in the command.</p>
+<p>With <code>-i</code> instead of <code>-s -o /dev/null -w ...</code>, curl shows the headers too. This is the seventh answer. Your <code>Date</code> and <code>Server</code> lines will differ.</p>
+<pre><code>HTTP/1.1 429 Too Many Requests
+Server: BaseHTTP/0.6 Python/3.14.7
+Date: Tue, 22 Dec 2026 13:20:36 GMT
+Content-Type: application/json
+Content-Length: 26
+Retry-After: 1
+
+{&quot;error&quot;: &quot;simulated 429&quot;}
+</code></pre>
+<p>Press <strong>Ctrl + C</strong> in the API tab to stop it.</p>
+<h2>Backoff: wait longer each time</h2>
+<p><strong>Backoff</strong> means waiting before the next try, longer after each failure. <strong>Exponential backoff</strong> doubles the wait: 1, 2, 4, 8 seconds.</p>
+<p><img alt="A time line. A request gets 503, the client waits 1 second, the next request gets 503, the client waits 2 seconds, and the third request gets 200." src="../../images/stage3/when_requests_fail/01_growing_waits.png" /></p>
+<p>Doubling grows fast. The tenth wait would be 512 seconds. So set a <strong>cap</strong>, the longest wait you allow. With a cap of 30 the waits are 1, 2, 4, 8, 16, 30, 30.</p>
+<p>In Python, <code>**</code> is &ldquo;to the power of&rdquo;, and <code>min</code> keeps a number under a limit:</p>
+<pre><code class="language-bash">python -c &quot;print([min(2 ** (n - 1), 30) for n in range(1, 8)])&quot;
+</code></pre>
+<pre><code>[1, 2, 4, 8, 16, 30, 30]
+</code></pre>
+<h2>Retry-After: the server says how long</h2>
+<p>A <strong>header</strong> is a named line of information sent with the answer. The <code>Retry-After</code> header says when to come back. It holds a number of seconds or a date. This course uses seconds.</p>
+<p>If the server sends it, use that number. It knows its own limit better than your formula does, even when the number is above your cap.</p>
+<p>Headers are text. You get <code>"7"</code>, not <code>7</code>, so convert it with <code>float(...)</code>.</p>
+<h2>Jitter</h2>
+<p>A hundred clients get a 503 at the same second. All wait 1 second. All come back together, and the server fails again.</p>
+<p><strong>Jitter</strong> is a random part added to the wait, such as <code>wait + random.uniform(0, 1)</code>. It spreads the clients out. The exercises leave it out, so that the check can predict your waits.</p>
+<h2>Give up loudly</h2>
+<p>Stop after a few tries, and raise an error. A pipeline that retries forever never finishes. A pipeline that gives up silently loads nothing, and Linh reads an old number as today&rsquo;s.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Retrying every status from 400 up. A 401 will not fix itself.</li>
+<li>Retrying only <code>status &gt;= 500</code>. That misses 429.</li>
+<li>Waiting the same short time after each failure.</li>
+<li>Applying your cap to <code>Retry-After</code>. The server asked for that long.</li>
+<li>Ignoring the error after the last try, and returning an empty list.</li>
+</ul>
+<p>The next two exercises cover this page: which status to retry (<code>should_retry</code>) and how long to wait (<code>wait_time</code>).</p>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

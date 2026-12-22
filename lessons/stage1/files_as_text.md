@@ -101,7 +101,7 @@ Conversion Error: Could not convert string "12,5" to DECIMAL(5,2)
 
 (DuckDB also prints the line of the query under this message.)
 
-`DECIMAL(5,2)` is an exact number with 5 digits, 2 of them after the point.
+`DECIMAL(5,2)` is an exact number with up to 5 digits in total, 2 of them after the point.
 
 `TRY_CAST` gives `NULL` for a bad value and goes on. `replace(text, ',', '.')` swaps the comma for a point first:
 

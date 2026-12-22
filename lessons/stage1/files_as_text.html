@@ -84,7 +84,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <pre><code class="language-text">Conversion Error: Could not convert string &quot;12,5&quot; to DECIMAL(5,2)
 </code></pre>
 <p>(DuckDB also prints the line of the query under this message.)</p>
-<p><code>DECIMAL(5,2)</code> is an exact number with 5 digits, 2 of them after the point.</p>
+<p><code>DECIMAL(5,2)</code> is an exact number with up to 5 digits in total, 2 of them after the point.</p>
 <p><code>TRY_CAST</code> gives <code>NULL</code> for a bad value and goes on. <code>replace(text, ',', '.')</code> swaps the comma for a point first:</p>
 <pre><code class="language-bash">python -m source.warehouse &quot;SELECT TRY_CAST('12,5' AS DECIMAL(5,2)) AS comma, TRY_CAST(replace('12,5', ',', '.') AS DECIMAL(5,2)) AS point&quot;
 </code></pre>

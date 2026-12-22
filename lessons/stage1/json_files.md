@@ -104,7 +104,7 @@ python -m source.warehouse "SELECT filename, count(*) AS payments, now() AS load
 └──────────────────────────────────────┴──────────┴───────────────────────────────┘
 ```
 
-`now()` is the current time, so yours will be different.
+`now()` is the current time, so yours will be different. It is a `TIMESTAMP WITH TIME ZONE`, and the exercise accepts it as it is.
 
 ## Two columns for every load
 

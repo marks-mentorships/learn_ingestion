@@ -43,6 +43,9 @@ def test_moves_the_tmp_file(tmp_path, monkeypatch):
     path, moved = tmp_path / "bookings.jsonl", []
     for name in ("replace", "rename"):
         real = getattr(os, name)
-        monkeypatch.setattr(os, name, lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1])
+        spy = lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1]
+        monkeypatch.setattr(os, name, spy)
+        if getattr(module, name, None) is real:  # from os import replace
+            monkeypatch.setattr(module, name, spy)
     call(module.land_rows, iter(ROWS), path)
     assert moved == [(f"{path}.tmp", str(path))], "Write to bookings.jsonl.tmp, then move that file to `path` with os.replace."

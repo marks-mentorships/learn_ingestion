@@ -1899,7 +1899,10 @@ def test_moves_the_tmp_file(tmp_path, monkeypatch):
     path, moved = tmp_path / "bookings.jsonl", []
     for name in ("replace", "rename"):
         real = getattr(os, name)
-        monkeypatch.setattr(os, name, lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1])
+        spy = lambda src, dst, real=real, **kw: (moved.append((str(src), str(dst))), real(src, dst, **kw))[1]
+        monkeypatch.setattr(os, name, spy)
+        if getattr(module, name, None) is real:  # from os import replace
+            monkeypatch.setattr(module, name, spy)
     call(module.land_rows, iter(ROWS), path)
     assert moved == [(f"{path}.tmp", str(path))], "Write to bookings.jsonl.tmp, then move that file to `path` with os.replace."
 ```
@@ -4761,6 +4764,7 @@ def run(base_url: str, db_path: str, sleep=time.sleep) -> dict:
 import duckdb
 import pytest
 
+from source import warehouse
 from source.api import load_day
 from checks.conftest import call, load_exercise
 
@@ -4818,13 +4822,22 @@ def test_bookings_before_ids(pipeline):
 def test_failed_run_saves_nothing(pipeline, monkeypatch):
     pipeline(1)
 
+    used = []
+
     def broken(*args, **kwargs):
+        used.append(1)
         raise RuntimeError("simulated failure")
 
-    monkeypatch.setattr(module, "write_state", broken)
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(warehouse, "write_state", broken)
+    monkeypatch.setattr(module, "write_state", broken, raising=False)
+    error = None
+    try:
         pipeline(2)
-        pytest.fail("Saving the watermark failed, but run() returned normally. Raise the error again after ROLLBACK.")
+    except RuntimeError as e:
+        error = e  # keeps the frame of run(), so a connection left open stays open
+    if not used:
+        return  # the watermark is saved with other SQL: nothing to break here
+    assert error is not None, "Saving the watermark failed, but run() returned normally. Raise the error again after ROLLBACK."
     rows = None
     try:
         rows = pipeline.query("SELECT count(*) FROM bookings")[0][0]

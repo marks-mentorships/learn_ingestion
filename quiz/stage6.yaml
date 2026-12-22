@@ -1,0 +1,113 @@
+topic: stage6
+questions:
+  - id: stage6_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Yesterday each booking had `nights`. Today new bookings have `night_count` with the same meaning, and no `nights`. What kind of drift is this?"
+    options:
+      a: "A change of type in the `nights` field"
+      b: "A renamed field"
+      c: "An added field and nothing else"
+      d: "A removed field and nothing else"
+    answer: b
+    explanation: |
+      The same information arrives under a new name. To a load by column name it looks like one field removed and another added.
+    related_item: schema_drift
+
+  - id: stage6_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A load picks the columns it knows by name and inserts them into the table. `amount` is a BIGINT column. Which change stops the load with an error?"
+    options:
+      a: "The source adds a field called `channel` to each row"
+      b: "The source renames the field `nights` to `night_count`"
+      c: "`amount` arrives as the text `\"2250000\"`"
+      d: "`amount` arrives as the text `\"n/a\"`"
+    answer: d
+    explanation: |
+      DuckDB cannot turn `n/a` into a number, so it raises an error. It converts `"2250000"` without a word. A new field is ignored and a missing one becomes NULL.
+    related_item: detect_drift
+
+  - id: stage6_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You add the column `channel`, with no default, to a table that holds 500 bookings. What do those rows hold in it?"
+    options:
+      a: "NULL"
+      b: "An empty text"
+      c: "The value `web`"
+      d: "The value of the next row loaded"
+    answer: a
+    explanation: |
+      `ALTER TABLE ... ADD COLUMN` without a default leaves old rows NULL. Nobody knows which channel those bookings used.
+    related_item: add_columns
+
+  - id: stage6_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`raw_bookings` has `nights` filled in old rows and `night_count` filled in new rows. Analysts want one column. What do you do?"
+    options:
+      a: "Copy only `night_count` into staging and drop `nights` from raw"
+      b: "Tell each analyst to read both columns in every query"
+      c: "Use `coalesce(night_count, nights)` in a staging view"
+      d: "Set NULL to 0 in both raw columns, then add them"
+    answer: c
+    explanation: |
+      Raw keeps what the source sent. The view takes whichever column has a value, so nobody downstream sees the rename.
+    related_item: renamed_column
+
+  - id: stage6_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Tuan and An want to write a data contract for bookings. What belongs in it?"
+    options:
+      a: "The SQL of every chart that Linh reads each week"
+      b: "Fields, types, what must be filled, and what if not"
+      c: "The API key that the pipeline sends with each request"
+      d: "The time of day when the warehouse is backed up"
+    answer: b
+    explanation: |
+      A contract says what must arrive and what happens when it does not. The sender and the receiver both agree on it.
+    related_item: contracts_and_quarantine
+
+  - id: stage6_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The policy says that new columns **evolve**. Tomorrow the app adds a field called `coupon`. What should the pipeline do?"
+    options:
+      a: "Add the column and go on loading"
+      b: "Stop the whole load until someone approves the field"
+      c: "Send each row that has the field to quarantine"
+      d: "Throw the field away and tell no one"
+    answer: a
+    explanation: |
+      Evolve accepts the change and adds it. Freeze is the policy that stops the load.
+    related_item: contracts_and_quarantine
+
+  - id: stage6_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In a batch of 20 bookings, one has the amount `n/a`. The other 19 are fine and Linh needs them today. What do you do?"
+    options:
+      a: "Change `n/a` to 0 and load all 20 rows"
+      b: "Stop the load and wait until the app is fixed"
+      c: "Delete that row and load the other 19"
+      d: "Load 19 and quarantine the other one"
+    answer: d
+    explanation: |
+      Quarantine lets the good rows load and keeps the bad one with its reason. A 0 would be an invented number.
+    related_item: quarantine_rows
+
+  - id: stage6_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A batch had 20 rows. Your code reports 17 good and 2 quarantined, with no error. Why is this a problem?"
+    options:
+      a: "Quarantine must never hold more than one row"
+      b: "17 rows are too few to load as one batch"
+      c: "One row vanished, and no record says why"
+      d: "Each bad row should have raised an error"
+    answer: c
+    explanation: |
+      Rows in must equal good plus bad. A row that is dropped without being counted makes totals short, and no one can find the cause.
+    related_item: quarantine_rows

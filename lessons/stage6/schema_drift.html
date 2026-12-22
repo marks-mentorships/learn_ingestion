@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>When the shape changes</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>When the shape changes</h1>
+<p>It is 13 January. Tuan ships a new version of the app. Nobody tells An. Her pipeline runs as it did yesterday, but the 20 new bookings, 571 to 590, do not look like the old ones.</p>
+<p><strong>Schema drift</strong> means the source changes its shape: a field is added, removed or renamed, or its type changes. API day 4 has this new shape.</p>
+<p><img alt="Booking 570 and booking 571 as two field lists. Lines join the equal field names, a blue arrow leads from nights to night_count, and the new field channel is highlighted." src="../../images/stage6/schema_drift/01_two_shapes.png" /></p>
+<h2>Four kinds of drift</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>On day 4</th>
+<th>What a load by column name does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Added</td>
+<td><code>channel</code></td>
+<td>Ignores it. You lose data and see no error.</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td><code>nights</code> is gone</td>
+<td>Fills the column with NULL. No error.</td>
+</tr>
+<tr>
+<td>Renamed</td>
+<td><code>nights</code> is now <code>night_count</code></td>
+<td>Removed and added at once: NULL in the old column, new value lost.</td>
+</tr>
+<tr>
+<td>Type changed</td>
+<td><code>amount</code> is <code>"2250000"</code> or <code>"n/a"</code></td>
+<td>Converts the first one quietly. Stops on the second.</td>
+</tr>
+</tbody>
+</table>
+<p>The quiet changes are the dangerous ones. An error gets fixed the same morning. A column that fills with NULL can stay wrong for weeks.</p>
+<h2>See it happen</h2>
+<p><code>insert_bookings</code> from <code>source/warehouse.py</code> takes only the columns it knows: <code>row.get(c)</code> for each one. A new field is never read, and a missing field becomes NULL.</p>
+<p>Run this in the course folder. It loads the 567 old bookings into a database in memory, then the 20 new ones. Nothing is saved on disk.</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+from source.api import load_day
+from source.warehouse import connect, create_bookings_table, insert_bookings
+
+conn = connect(&quot;:memory:&quot;)
+create_bookings_table(conn, &quot;raw_bookings&quot;)
+insert_bookings(conn, &quot;raw_bookings&quot;, load_day(3))      # 567 old bookings
+
+new = load_day(4)[-20:]                                 # 20 new ones: 571 to 590
+try:
+    insert_bookings(conn, &quot;raw_bookings&quot;, new)
+except Exception as error:
+    print(str(error).splitlines()[0])
+
+conn.sql(&quot;&quot;&quot;
+    SELECT id, nights, amount
+    FROM raw_bookings
+    WHERE id &gt;= 569
+    ORDER BY id
+&quot;&quot;&quot;).show()
+EOF
+</code></pre>
+<pre><code class="language-text">Conversion Error: Could not convert string 'n/a' to INT64
+┌───────┬────────┬─────────┐
+│  id   │ nights │ amount  │
+│ int64 │ int64  │  int64  │
+├───────┼────────┼─────────┤
+│   569 │      1 │  530000 │
+│   570 │      4 │ 1680000 │
+│   571 │   NULL │ 2950000 │
+│   572 │   NULL │ 1200000 │
+│   573 │   NULL │ 2570000 │
+│   574 │   NULL │ 1810000 │
+│   575 │   NULL │ 2250000 │
+│   576 │   NULL │ 2170000 │
+└───────┴────────┴─────────┘
+</code></pre>
+<p>Read the result closely:</p>
+<ul>
+<li>Every new row in the table has NULL in <code>nights</code>. <code>channel</code> is nowhere.</li>
+<li>Booking 575 sent <code>amount</code> as the text <code>"2250000"</code>. DuckDB turned it into a number and said nothing.</li>
+<li>Booking 577 sent <code>"n/a"</code>. That stopped the load.</li>
+<li>Rows 571 to 576 stayed in the table. There was no transaction around the insert, so you now have half a batch.</li>
+</ul>
+<p>A query on such a table still gives an answer. <code>avg</code> skips NULL, so the average stay silently leaves the new bookings out.</p>
+<h2>Compare before you load</h2>
+<p>Write down the shape you expect, then compare each row with it. Tell someone when they differ.</p>
+<p>The keys of a dict work like a set, so <code>-</code> gives the names that are only on one side. <code>isinstance(value, kind)</code> says whether a value has a type.</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+from source.api import load_day
+
+rows = {row[&quot;id&quot;]: row for row in load_day(4)}
+old, new = rows[570], rows[571]
+print(sorted(new.keys() - old.keys()))
+print(sorted(old.keys() - new.keys()))
+for i in (570, 575):
+    amount = rows[i][&quot;amount&quot;]
+    print(i, repr(amount), isinstance(amount, int))
+EOF
+</code></pre>
+<pre><code class="language-text">['channel', 'night_count']
+['nights']
+570 1680000 True
+575 '2250000' False
+</code></pre>
+<p>An empty value, <code>None</code>, is not a new type. It only says that this row has no value. Skip it when you compare types.</p>
+<h2>Make room for a new column</h2>
+<p><code>DESCRIBE &lt;table&gt;</code> returns one row per column, with the name first. <code>ALTER TABLE ... ADD COLUMN</code> adds a column. Rows that are already there get NULL, because nobody knows what their value was.</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+from source.api import load_day
+from source.warehouse import connect, create_bookings_table, insert_bookings
+
+conn = connect(&quot;:memory:&quot;)
+create_bookings_table(conn, &quot;raw_bookings&quot;)
+insert_bookings(conn, &quot;raw_bookings&quot;, load_day(1))      # 500 bookings
+
+conn.execute('ALTER TABLE raw_bookings ADD COLUMN &quot;channel&quot; VARCHAR')
+conn.sql(&quot;SELECT column_name, column_type FROM (DESCRIBE raw_bookings)&quot;).show()
+conn.sql(&quot;SELECT id, nights, channel FROM raw_bookings WHERE id = 44&quot;).show()
+EOF
+</code></pre>
+<pre><code class="language-text">┌─────────────┬─────────────┐
+│ column_name │ column_type │
+│   varchar   │   varchar   │
+├─────────────┼─────────────┤
+│ id          │ BIGINT      │
+│ user_id     │ BIGINT      │
+│ listing_id  │ BIGINT      │
+│ status      │ VARCHAR     │
+│ nights      │ BIGINT      │
+│ amount      │ BIGINT      │
+│ created_at  │ TIMESTAMP   │
+│ updated_at  │ TIMESTAMP   │
+│ channel     │ VARCHAR     │
+└─────────────┴─────────────┘
+
+┌───────┬────────┬─────────┐
+│  id   │ nights │ channel │
+│ int64 │ int64  │ varchar │
+├───────┼────────┼─────────┤
+│    44 │      2 │ NULL    │
+└───────┴────────┴─────────┘
+</code></pre>
+<ul>
+<li>The double quotes around <code>"channel"</code> let a column name hold a space, such as <code>"guest note"</code>.</li>
+<li>A field name comes from the source, so treat it with care. Quotes are enough for this course. They do not protect against a name that itself holds a quote.</li>
+<li>A column needs a type. In the exercise you pick it from the Python value: <code>int</code> becomes <code>BIGINT</code>, <code>str</code> becomes <code>VARCHAR</code>.</li>
+<li><code>contact</code> and <code>extras</code> are nested, so they have no simple type. The exercise check leaves them out of the row it gives you.</li>
+</ul>
+<h2>A renamed field</h2>
+<p>Do not rename the old column, and do not throw the new one away. Keep both in the raw table, as the source sent them. Join them in the <strong>staging</strong> step, so everyone downstream sees one column.</p>
+<p><code>coalesce(a, b)</code> returns the first value that is not NULL. It also works for a default.</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+import duckdb
+duckdb.sql(&quot;&quot;&quot;
+    SELECT coalesce(NULL, 2) AS a, coalesce(5, NULL) AS b, coalesce(NULL, 'unknown') AS c
+&quot;&quot;&quot;).show()
+EOF
+</code></pre>
+<pre><code class="language-text">┌───────┬───────┬─────────┐
+│   a   │   b   │    c    │
+│ int32 │ int32 │ varchar │
+├───────┼───────┼─────────┤
+│     2 │     5 │ unknown │
+└───────┴───────┴─────────┘
+</code></pre>
+<p>A <strong>view</strong> is a saved query that you read like a table. <code>CREATE OR REPLACE VIEW name AS SELECT ...</code> makes it, or replaces the one with that name.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Trusting a load because it did not fail. Check for new fields and for NULLs.</li>
+<li>Turning a set straight into a list. A set has no fixed order. Use <code>sorted(...)</code>.</li>
+<li>Calling <code>None</code> a type change.</li>
+<li>Adding a column without quotes around its name.</li>
+<li>Reading only <code>night_count</code> in staging. The 567 old rows then have no nights.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

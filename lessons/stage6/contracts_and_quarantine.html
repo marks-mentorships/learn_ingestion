@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Decide what may come in</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Decide what may come in</h1>
+<p>Now An can see that the shape changed. Next she must decide what to do about it, and she should decide before the next surprise.</p>
+<h2>A data contract</h2>
+<p>A <strong>data contract</strong> is a written rule about what must arrive:</p>
+<ul>
+<li>which fields</li>
+<li>which type each one has</li>
+<li>which ones must be filled</li>
+<li>what happens when a row breaks the rule</li>
+</ul>
+<p>It can be a page that Tuan and An both agree on. It can also be code that checks each row.</p>
+<h2>Four policies</h2>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>What it does</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Evolve</strong></td>
+<td>Accepts the change and adds it</td>
+<td>Surprises get in</td>
+</tr>
+<tr>
+<td><strong>Freeze</strong></td>
+<td>Stops the whole load</td>
+<td>No new data until someone fixes it</td>
+</tr>
+<tr>
+<td>Drop the value</td>
+<td>Keeps the row and leaves that value out</td>
+<td>The value is lost</td>
+</tr>
+<tr>
+<td>Drop the row</td>
+<td>Leaves the row out</td>
+<td>The row is lost, unless you keep it somewhere</td>
+</tr>
+</tbody>
+</table>
+<p>A usual choice for raw tables: new columns evolve, because an extra column rarely breaks a query. A wrong type either stops the load or goes to quarantine.</p>
+<h2>Quarantine</h2>
+<p><strong>Quarantine</strong> is a separate place for rows that break a rule. Each one is stored with a reason. The good rows still load.</p>
+<p><img alt="Twenty new rows reach a gate that asks whether amount is a number and listing_id is filled. Seventeen go to the bookings table. Three, highlighted, go to quarantine with their reasons." src="../../images/stage6/contracts_and_quarantine/01_the_gate.png" /></p>
+<h2>Three rows at the gate</h2>
+<p>Run this in the course folder.</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+from source.api import load_day
+
+rows = {row[&quot;id&quot;]: row for row in load_day(4)}
+for i in (575, 577, 583):
+    row = rows[i]
+    print(i, repr(row[&quot;amount&quot;]), &quot;listing_id =&quot;, row[&quot;listing_id&quot;])
+for text in (&quot;2250000&quot;, &quot;n/a&quot;):
+    try:
+        print(int(text))
+    except ValueError as error:
+        print(error)
+EOF
+</code></pre>
+<pre><code class="language-text">575 '2250000' listing_id = 1
+577 'n/a' listing_id = 6
+583 450000 listing_id = None
+2250000
+invalid literal for int() with base 10: 'n/a'
+</code></pre>
+<ul>
+<li><strong>575</strong> has its amount as text. <code>int</code> reads it with no doubt about the meaning. Repair it and let it in.</li>
+<li><strong>577</strong> has <code>n/a</code>. Nobody knows the amount. Set it aside.</li>
+<li><strong>583</strong> has a good amount and no listing. <code>listing_id</code> must be filled, so set it aside. A load into <code>raw_bookings</code> would not complain about it.</li>
+</ul>
+<p>Repair only what is certain. Do not turn <code>n/a</code> into 0. A 0 is a real number: it pulls down every average, and nobody can tell it from a free night.</p>
+<h2>Count every row</h2>
+<p>Rows in must equal good plus bad. On day 4: 20 = 17 + 3. If the numbers do not add up, the gate dropped a row without saying so, and Linh&rsquo;s totals are short with no trace of why.</p>
+<p>Someone must also look at the quarantine. Send the count to a person, ask Tuan about the cause, fix it, and load those rows again. A quarantine that nobody reads is a bin.</p>
+<p>The gate only sorts rows. It does not fix the rename: a good row still says <code>night_count</code>, and <code>insert_bookings</code> does not read that name. You still need the steps from the last lesson.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Replacing bad text with 0.</li>
+<li>Changing the dicts you were given. Build a new one with <code>{**row, "amount": amount}</code>. It copies the row and sets one value.</li>
+<li>Stopping at the first bad row, so the rows after it never load.</li>
+<li>Saving a bad row without the reason.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

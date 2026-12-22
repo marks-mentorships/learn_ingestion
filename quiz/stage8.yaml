@@ -25,7 +25,7 @@ questions:
       d: "No check can see it"
     answer: b
     explanation: |
-      Freshness is the age of the newest row. A run that loads nothing raises no error, so only this check sees it.
+      Freshness is the age of the newest row. A run that loads nothing raises no error, but the newest row keeps getting older.
     related_item: load_checks
 
   - id: stage8_03
@@ -45,7 +45,7 @@ questions:
   - id: stage8_04
     difficulty: easy
     type: multiple_choice
-    prompt: "An fixed a bug that wrote wrong amounts for two weeks. She loads those two weeks again. What is this called?"
+    prompt: "An fixed a bug that wrote wrong amounts for two weeks. An loads those two weeks again. What is this called?"
     options:
       a: "A lookback"
       b: "A quarantine"
@@ -82,7 +82,7 @@ questions:
     answer: b
     explanation: |
       The error was caught, so the script exits with 0. The scheduler only learns of a failure from the exit code.
-    related_item: final_pipeline
+    related_item: running_in_production
 
   - id: stage8_07
     difficulty: medium
@@ -91,7 +91,7 @@ questions:
     options:
       a: "Save the watermark, fetch, upsert"
       b: "Fetch ids, fetch changes, save state"
-      c: "Read, fetch, one transaction"
+      c: "Read state, fetch, write in one go"
       d: "Upsert, read state, fetch"
     answer: c
     explanation: |
@@ -110,4 +110,4 @@ questions:
     answer: d
     explanation: |
       Ready connectors exist for well-known tools, and the service repairs them. The analyst still chooses keys and checks.
-    related_item: final_pipeline
+    related_item: choosing_a_tool

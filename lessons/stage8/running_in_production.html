@@ -57,8 +57,8 @@ python -c &quot;raise ValueError('boom')&quot; 2&gt;/dev/null; echo $?
 </tr>
 </tbody>
 </table>
-<p><strong>Freshness</strong> is the age of the newest row. A pipeline that loads nothing new for three days raises no error. Only freshness shows it.</p>
-<p>One query can answer all four. <code>count(*) FILTER (WHERE ...)</code> counts only the rows that match. Here it runs on the warehouse that the final pipeline fills, after day 3:</p>
+<p><strong>Freshness</strong> is the age of the newest row. A pipeline that loads nothing new for three days raises no error. Freshness shows it, even when you have no source count to compare with.</p>
+<p>One query can answer all four. <code>count(*) FILTER (WHERE ...)</code> counts only the rows that match. Here it runs on the warehouse that the final pipeline fills, after day 3. You can run it yourself once you have done <code>final_pipeline</code>:</p>
 <pre><code class="language-bash">python -m source.warehouse --db work/final.duckdb &quot;SELECT count(*) AS total, count(DISTINCT id) AS ids, count(*) FILTER (WHERE listing_id IS NULL) AS no_listing, max(updated_at) AS newest FROM bookings WHERE NOT is_deleted&quot;
 </code></pre>
 <pre><code>┌───────┬───────┬────────────┬─────────────────────┐
@@ -68,7 +68,7 @@ python -c &quot;raise ValueError('boom')&quot; 2&gt;/dev/null; echo $?
 │   567 │   567 │          0 │ 2020-01-12 22:00:00 │
 └───────┴───────┴────────────┴─────────────────────┘
 </code></pre>
-<p>The source has 567 bookings on day 3. Note the <code>WHERE NOT is_deleted</code>. The table keeps 570 rows, because 3 deleted bookings stay in it with a mark. A row count must leave them out.</p>
+<p>The source has 567 bookings on day 3. Note the <code>WHERE NOT is_deleted</code>. The table keeps 570 rows, because 3 deleted bookings stay in it with a mark. A row count must leave them out. The table in <code>load_checks</code> has no <code>is_deleted</code> column, so count all its rows there.</p>
 <p>A good check <strong>names what failed</strong>. &ldquo;Load bad&rdquo; sends you searching. <code>["fresh"]</code> tells you where to look. In <code>load_checks</code> your function returns that list of names.</p>
 <p>The course data is from January 2020. So the examples pass in a fixed <code>now</code>, such as <code>datetime(2020, 1, 13, 6, 0)</code>. With today&rsquo;s clock, every load would be stale. <code>now</code> has no time zone and means UTC, like the table.</p>
 <h2>Write one line per run</h2>

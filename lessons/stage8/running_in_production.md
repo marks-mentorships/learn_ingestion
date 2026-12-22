@@ -38,9 +38,9 @@ A run can succeed and still load bad data. Check the table after each load:
 | `listing_id_filled` | Is `listing_id` never empty? |
 | `fresh` | Is the newest `updated_at` recent enough? |
 
-**Freshness** is the age of the newest row. A pipeline that loads nothing new for three days raises no error. Only freshness shows it.
+**Freshness** is the age of the newest row. A pipeline that loads nothing new for three days raises no error. Freshness shows it, even when you have no source count to compare with.
 
-One query can answer all four. `count(*) FILTER (WHERE ...)` counts only the rows that match. Here it runs on the warehouse that the final pipeline fills, after day 3:
+One query can answer all four. `count(*) FILTER (WHERE ...)` counts only the rows that match. Here it runs on the warehouse that the final pipeline fills, after day 3. You can run it yourself once you have done `final_pipeline`:
 
 ```bash
 python -m source.warehouse --db work/final.duckdb "SELECT count(*) AS total, count(DISTINCT id) AS ids, count(*) FILTER (WHERE listing_id IS NULL) AS no_listing, max(updated_at) AS newest FROM bookings WHERE NOT is_deleted"
@@ -55,7 +55,7 @@ python -m source.warehouse --db work/final.duckdb "SELECT count(*) AS total, cou
 └───────┴───────┴────────────┴─────────────────────┘
 ```
 
-The source has 567 bookings on day 3. Note the `WHERE NOT is_deleted`. The table keeps 570 rows, because 3 deleted bookings stay in it with a mark. A row count must leave them out.
+The source has 567 bookings on day 3. Note the `WHERE NOT is_deleted`. The table keeps 570 rows, because 3 deleted bookings stay in it with a mark. A row count must leave them out. The table in `load_checks` has no `is_deleted` column, so count all its rows there.
 
 A good check **names what failed**. "Load bad" sends you searching. `["fresh"]` tells you where to look. In `load_checks` your function returns that list of names.
 

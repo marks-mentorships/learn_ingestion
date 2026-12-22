@@ -12,5 +12,5 @@ arrow([[440,540],[680,700],[940,545]]);
 text('thu reads the watermark tue saved',690,765,50);
 text('and loads wed + thu',690,835,50);
 text('watermark stays',400,175,46); text('at tue',400,235,46);
-arrow([[540,195],[640,220],[690,300]]);
+arrow([[610,195],[670,225],[700,300]]);
 signature();

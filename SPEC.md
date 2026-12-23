@@ -22,7 +22,7 @@ The design of the `ingestion-learn` course: what each item teaches, what the lea
 | `requests` | 2.34.2 | HTTP. It brings urllib3 2.8.1 |
 | `pytest` | 9.2.0 | the checks (the engine needs `>=8`) |
 
-`pyproject.toml`: `requires-python = ">=3.11,<3.15"`, dependencies `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1`, `dlt[duckdb]==1.33.0`, `duckdb==2.0.1`, `requests==2.34.2`, `pytest==9.2.0`. Script: `ingestion-learn = "cli.main:app"`. Packages to include: `cli*`, `source*`. pytest `testpaths = ["tests"]`, `pythonpath = ["."]`. Commit `uv.lock`.
+`pyproject.toml`: `requires-python = ">=3.11,<3.15"`, dependencies `learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.2`, `dlt[duckdb]==1.33.0`, `duckdb==2.0.1`, `requests==2.34.2`, `pytest==9.2.0`. Script: `ingestion-learn = "cli.main:app"`. Packages to include: `cli*`, `source*`. pytest `testpaths = ["tests"]`, `pythonpath = ["."]`. Commit `uv.lock`.
 
 dlt does not declare support for Python 3.15, so every setup text says `uv venv --python 3.13`. (On 3.15 the packages do install and the checks pass, but nobody promises that it stays so.)
 

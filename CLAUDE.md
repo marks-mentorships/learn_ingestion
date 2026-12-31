@@ -1,3 +1,7 @@
+@AGENTS.md
+
+Everything below is the authoring guide: it applies only when a maintainer asks you to change the course itself, not when you help a learner.
+
 # learn_ingestion: authoring guide
 
 An interactive, rustlings-style CLI course for data ingestion (`ingestion-learn`). It runs on **Mac** (zsh) and on **Windows through WSL** (Ubuntu, bash). Learners know SQL and Python, and have finished [learn_terminal](https://github.com/marks-mentorships/learn_terminal). Do not teach `cd`, `ls`, joins or how a Python function works. Do explain window functions, transactions and generators in one or two lines when they first appear.
